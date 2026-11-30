@@ -116,6 +116,7 @@
     "loglevel": "info",
     "tier": 3,
     "mode": "schedule",
+    "declareUsedResources": true,
     "schedule": "0 0 * * *",
     "allowInit": true,
     "type": "general",

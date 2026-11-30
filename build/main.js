@@ -326,6 +326,11 @@ class AcmeAdapter extends utils.Adapter {
      * @param mode the configured delivery mode
      */
     async initHttp01Challenge(mode) {
+        if (mode !== 'external') {
+            // 'auto' falls back to the own server whenever nothing else answers on
+            // the port, so in both modes the port is possibly taken by this instance
+            await this.reportChallengePort();
+        }
         const startOwnServer = () => {
             this.http01NeedsPort = true;
             // Creating it does not make it listen - that happens on the first
@@ -366,6 +371,29 @@ class AcmeAdapter extends utils.Adapter {
         // have answered belongs where a conflicting adapter is actually found.
         this.log.info(`http-01: nothing serves published challenges on port ${this.config.port} - using an own challenge server`);
         return startOwnServer();
+    }
+    /**
+     * Report the port of the own challenge server to the used resources registry
+     * of js-controller 8 (`common.declareUsedResources` is true).
+     *
+     * The server only listens while a certificate is ordered, and the instance
+     * itself runs only for a moment once a day. But whenever a certificate is due
+     * it takes the port - stopping whatever else holds it - so the port is
+     * reported on every run that could use the own server, not only when it
+     * really opens. While the instance runs, the host marks the entry as
+     * blocking; afterwards it keeps it as possibly blocking ("would occupy it
+     * when started").
+     *
+     * `registerUsedPort` does nothing on an older js-controller and only logs a
+     * failure, so this never keeps a certificate from being ordered.
+     */
+    async reportChallengePort() {
+        const port = Number(this.config.port);
+        if (!Number.isInteger(port) || port < 1 || port > 65_535) {
+            return;
+        }
+        const bind = typeof this.config.bind === 'string' ? this.config.bind.trim() : '';
+        await (0, webserver_1.registerUsedPort)(this, bind ? { port, bind } : { port });
     }
     /**
      * The state is read by other adapters, so it has to exist even on an
