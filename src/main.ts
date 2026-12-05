@@ -5,7 +5,7 @@
 // The adapter-core module gives you access to the core ioBroker functions
 // you need to create an adapter
 import * as utils from '@iobroker/adapter-core';
-import { CertificateManager, type CertificateCollection } from '@iobroker/webserver';
+import { CertificateManager, registerUsedPort, type CertificateCollection } from '@iobroker/webserver';
 import * as acme from 'acme-client';
 import x509 from 'x509.js';
 
@@ -341,6 +341,12 @@ class AcmeAdapter extends utils.Adapter {
      * @param mode the configured delivery mode
      */
     private async initHttp01Challenge(mode: 'auto' | 'standalone' | 'external'): Promise<ChallengeHandler> {
+        if (mode !== 'external') {
+            // 'auto' falls back to the own server whenever nothing else answers on
+            // the port, so in both modes the port is possibly taken by this instance
+            await this.reportChallengePort();
+        }
+
         const startOwnServer = (): ChallengeHandler => {
             this.http01NeedsPort = true;
             // Creating it does not make it listen - that happens on the first
@@ -391,6 +397,30 @@ class AcmeAdapter extends utils.Adapter {
             `http-01: nothing serves published challenges on port ${this.config.port} - using an own challenge server`,
         );
         return startOwnServer();
+    }
+
+    /**
+     * Report the port of the own challenge server to the used resources registry
+     * of js-controller 8 (`common.declareUsedResources` is true).
+     *
+     * The server only listens while a certificate is ordered, and the instance
+     * itself runs only for a moment once a day. But whenever a certificate is due
+     * it takes the port - stopping whatever else holds it - so the port is
+     * reported on every run that could use the own server, not only when it
+     * really opens. While the instance runs, the host marks the entry as
+     * blocking; afterwards it keeps it as possibly blocking ("would occupy it
+     * when started").
+     *
+     * `registerUsedPort` does nothing on an older js-controller and only logs a
+     * failure, so this never keeps a certificate from being ordered.
+     */
+    private async reportChallengePort(): Promise<void> {
+        const port = Number(this.config.port);
+        if (!Number.isInteger(port) || port < 1 || port > 65_535) {
+            return;
+        }
+        const bind = typeof this.config.bind === 'string' ? this.config.bind.trim() : '';
+        await registerUsedPort(this, bind ? { port, bind } : { port });
     }
 
     /**
