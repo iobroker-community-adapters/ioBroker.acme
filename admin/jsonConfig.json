@@ -188,6 +188,10 @@
                             "value": "acme-dns-01-dynu"
                         },
                         {
+                            "label": "Hostinger",
+                            "value": "acme-dns-01-hostinger"
+                        },
+                        {
                             "label": "deSEC",
                             "value": "acme-dns-01-desec"
                         },
@@ -304,7 +308,17 @@
                     "md": 6,
                     "lg": 4,
                     "xl": 4,
-                    "hidden": "!data.dns01Active || !['acme-dns-01-cloudflare','acme-dns-01-digitalocean','acme-dns-01-dnsimple','acme-dns-01-duckdns','acme-dns-01-ednsde','acme-dns-01-gandi','acme-dns-01-desec','acme-dns-01-ionos','acme-dns-01-hetzner','acme-dns-01-dynu','acme-dns-01-powerdns','acme-dns-01-namedotcom', 'acme-dns-01-vultr'].includes(data.dns01Module)"
+                    "hidden": "!data.dns01Active || !['acme-dns-01-cloudflare','acme-dns-01-digitalocean','acme-dns-01-dnsimple','acme-dns-01-duckdns','acme-dns-01-ednsde','acme-dns-01-gandi','acme-dns-01-desec','acme-dns-01-ionos','acme-dns-01-hetzner','acme-dns-01-dynu','acme-dns-01-hostinger','acme-dns-01-powerdns','acme-dns-01-namedotcom', 'acme-dns-01-vultr'].includes(data.dns01Module)"
+                },
+                "_hostingerTokenHelp": {
+                    "type": "staticText",
+                    "text": "Create the API token in hPanel under API",
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 6,
+                    "lg": 8,
+                    "xl": 8,
+                    "hidden": "!data.dns01Active || data.dns01Module != 'acme-dns-01-hostinger'"
                 },
                 "dns01Ousername": {
                     "newLine": true,

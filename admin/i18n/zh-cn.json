@@ -9,6 +9,7 @@
     "Collections": "收藏品",
     "Common name": "常用名",
     "Connections from the Internet to port 80 of FQDN must arrive here.<br/>Setup your firewall/port forwarding appropriately.": "从 Internet 到 FQDN 端口 80 的连接必须到达这里。<br/>适当地设置您的防火墙/端口转发。",
+    "Create the API token in hPanel under API": "在 hPanel 的 API 部分创建 API 令牌",
     "D must be alphanumeric only. No special characters or space. Common name cannot be blank": "D 只能是字母数字。没有特殊字符或空格。通用名称不能为空",
     "DNS-01 API Password": "DNS-01 API 密码",
     "DNS-01 API key": "DNS-01 API 密钥",

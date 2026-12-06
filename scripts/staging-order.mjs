@@ -39,6 +39,7 @@ const LOCAL_MODULES = {
     'acme-dns-01-ionos': '../build/lib/dns-01-ionos.js',
     'acme-dns-01-hetzner': '../build/lib/dns-01-hetzner.js',
     'acme-dns-01-dynu': '../build/lib/dns-01-dynu.js',
+    'acme-dns-01-hostinger': '../build/lib/dns-01-hostinger.js',
 };
 
 const env = (name, fallback) => process.env[name] ?? fallback;
