@@ -41,6 +41,7 @@ export interface AcmeAdapterConfig {
         | 'acme-dns-01-ionos'
         | 'acme-dns-01-hetzner'
         | 'acme-dns-01-dynu'
+        | 'acme-dns-01-hostinger'
         | 'acme-dns-01-desec'
         | 'acme-dns-01-powerdns';
     dns01ObaseUrl: string;

@@ -9,6 +9,7 @@
     "Collections": "Sammlungen",
     "Common name": "Gemeinsamen Namen",
     "Connections from the Internet to port 80 of FQDN must arrive here.<br/>Setup your firewall/port forwarding appropriately.": "Verbindungen aus dem Internet zu Port 80 des FQDN müssen hier ankommen.<br/>Richten Sie Ihre Firewall/Portweiterleitung entsprechend ein.",
+    "Create the API token in hPanel under API": "Das API-Token wird im hPanel unter API erstellt",
     "D must be alphanumeric only. No special characters or space. Common name cannot be blank": "D darf nur alphanumerisch sein. Keine Sonderzeichen oder Leerzeichen. Allgemeiner Name darf nicht leer sein",
     "DNS-01 API Password": "DNS-01 API-Passwort",
     "DNS-01 API key": "DNS-01-API-Schlüssel",
