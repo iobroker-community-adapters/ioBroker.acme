@@ -165,3 +165,44 @@ describe('desec and powerdns through the shim', () => {
         expect(seen.hostname).to.equal('sub.example.com');
     });
 });
+
+describe('failed zone lookup through the shim', () => {
+    const authz = { identifier: { type: 'dns', value: 'sub.example.com' }, wildcard: false };
+    const chal = { type: 'dns-01', token: 'tok', url: 'u', status: 'pending' };
+    const failureOf = plugin =>
+        createChallengeShim(plugin)
+            .challengeCreateFn(authz, chal, 'VALUE-A')
+            .then(
+                () => null,
+                err => err,
+            );
+
+    it('names the reason of the lookup if set() then fails without a zone', async () => {
+        const err = await failureOf({
+            zones: () => Promise.reject(new Error('403 Invalid token')),
+            set: d => d.challenge.dnsZone.split('.'),
+            remove: () => null,
+        });
+        expect(err.message).to.contain('403 Invalid token');
+        expect(err.message).to.contain('Cannot read properties of undefined');
+    });
+
+    it('does not fail if the plugin resolves the zone itself', async () => {
+        const err = await failureOf({
+            zones: () => Promise.reject(new Error('not implemented')),
+            set: () => null,
+            remove: () => null,
+        });
+        expect(err).to.equal(null);
+    });
+
+    it('passes the error of set() on unchanged if the lookup worked', async () => {
+        const original = new Error('quota exceeded');
+        const err = await failureOf({
+            zones: () => ['example.com'],
+            set: () => Promise.reject(original),
+            remove: () => null,
+        });
+        expect(err).to.equal(original);
+    });
+});

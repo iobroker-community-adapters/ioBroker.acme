@@ -75,7 +75,7 @@
     "lint": "eslint -c eslint.config.mjs",
     "prepublishOnly": "npm run build",
     "build:tsc": "tsc -p tsconfig.build.json",
-    "build": "node tasks",
+    "build": "node tasks && npm run build:tsc",
     "translate": "translate-adapter",
     "dev-server": "dev-server",
     "release": "release-script",
