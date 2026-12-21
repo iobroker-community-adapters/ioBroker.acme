@@ -1,8 +1,21 @@
 {
   "common": {
     "name": "acme",
-    "version": "5.1.0",
+    "version": "5.2.0",
     "news": {
+      "5.2.0": {
+        "en": "Added DNS-01 support for Hostinger (#438)\nDependencies have been updated\nThe log shows the actual reason if a DNS-01 provider rejects the zone lookup, e.g. because of a wrong Cloudflare token",
+        "de": "DNS-01-Unterstützung für Hostinger hinzugefügt (#438)\nAbhängigkeiten wurden aktualisiert\nDas Log zeigt, warum ein DNS-01-Anbieter die Zonensuche ablehnt, z. B. wegen eines falschen Cloudflare-Tokens",
+        "ru": "Добавлена поддержка DNS-01 для Hostinger (#438)\nЗависимости обновлены\nВ журнале показана реальная причина отказа провайдера DNS-01 в поиске зоны, например, из-за неправильного токена Cloudflare",
+        "pt": "Adicionado suporte DNS-01 à Hostinger (#438)\nAs dependências foram atualizadas\nO log mostra o motivo real de um provedor DNS-01 rejeitar a busca de zona, por exemplo, um token Cloudflare errado",
+        "nl": "DNS-01-ondersteuning toegevoegd voor Hostinger (#438)\nAfhankelijkheden zijn bijgewerkt\nHet logboek toont de werkelijke reden als een DNS-01-provider de zonezoekopdracht weigert, bijvoorbeeld vanwege een verkeerd Cloudflare-token",
+        "fr": "Ajout du support DNS-01 pour Hostinger (#438)\nLes dépendances ont été mises à jour\nLe journal indique pourquoi un fournisseur DNS-01 rejette la recherche de zone, par exemple à cause d'un mauvais jeton Cloudflare",
+        "it": "Aggiunto il DNS-01 per Hostinger (#438)\nLe dipendenze sono aggiornate\nIl log mostra il motivo per cui un provider DNS-01 rifiuta la ricerca di zona, ad esempio un token Cloudflare errato",
+        "es": "Se añadió soporte DNS-01 para Hostinger (#438)\nSe han actualizado las dependencias\nEl registro muestra el motivo real por el que un proveedor de DNS-01 rechaza la búsqueda de zonas, por ejemplo, por un token de Cloudflare incorrecto",
+        "pl": "Dodano obsługę DNS-01 dla Hostinger (#438)\nZależności zostały zaktualizowane\nDziennik pokazuje rzeczywistą przyczynę, jeśli dostawca DNS-01 odrzuci wyszukiwanie strefy, np. z powodu niewłaściwego tokena Cloudflare",
+        "uk": "Додано підтримку DNS-01 для Hostinger (#438)\nЗалежності оновлено\nЖурнал показує фактичну причину, якщо постачальник DNS-01 відхиляє пошук зони, наприклад, через неправильний токен Cloudflare",
+        "zh-cn": "添加了对 Hostinger 的 DNS-01 支持 (#438)\n依赖关系已更新\n该日志显示了 DNS-01 提供商拒绝区域查询的实际原因，例如因为 Cloudflare 令牌错误"
+      },
       "5.1.0": {
         "en": "The port of the own HTTP-01 challenge server is reported to the used resources registry of js-controller 8 as a port the instance possibly occupies (`common.declareUsedResources: true`)\nAdapter requires node.js >= 22.19.0 now",
         "de": "Der Port des eigenen HTTP-01-Challenge-Servers wird der Registry der genutzten Ressourcen von js-controller 8 als Port gemeldet, den die Instanz möglicherweise belegt (`common.declareUsedResources: true`)\nDer Adapter benötigt jetzt node.js >= 22.19.0",
