@@ -103,6 +103,7 @@ function createChallengeShim(plugin, options = {}) {
     // -- and rely on seeing their own object again.
     const pending = new Map();
     let zonesPromise = null;
+    let zonesError = null;
     let initPromise = null;
     const keyOf = (authz, challenge) => `${authz.identifier.value}|${challenge.token}`;
     function ensureInit() {
@@ -118,6 +119,7 @@ function createChallengeShim(plugin, options = {}) {
     function ensureZones(dnsHosts) {
         if (!zonesPromise) {
             zonesPromise = Promise.resolve(plugin.zones ? plugin.zones({ dnsHosts }) : []).catch((err) => {
+                zonesError = err;
                 // Not every plugin implements zones(); those resolve the
                 // zone internally from dnsHost instead.
                 log(`zones() unavailable (${err.message}) - continuing without zone resolution`);
@@ -175,7 +177,19 @@ function createChallengeShim(plugin, options = {}) {
             const ch = await buildChallenge(authz, challenge, keyAuthorization);
             pending.set(keyOf(authz, challenge), ch);
             log(`${challenge.type}: set ${ch.dnsHost || ch.altname}${ch.dnsZone ? ` (zone ${ch.dnsZone})` : ''}`);
-            await plugin.set({ challenge: ch });
+            try {
+                await plugin.set({ challenge: ch });
+            }
+            catch (err) {
+                // Without a zone, plugins that rely on dnsZone fail on the
+                // missing value -- cloudflare 2 with "Cannot read properties of
+                // undefined" -- which hides why the lookup failed, e.g. a
+                // rejected token. Name that reason first.
+                if (zonesError && !ch.dnsZone) {
+                    throw new Error(`Zone lookup failed: ${zonesError.message} (${err.message})`);
+                }
+                throw err;
+            }
             // acme-client verifies the challenge immediately after this callback
             // returns, so the propagation wait has to happen here. Plugins that
             // poll their own nameservers report 0 and are not delayed.

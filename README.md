@@ -132,6 +132,8 @@ See [AMCS.js](https://www.npmjs.com/package/acme) for more details.
 ## Changelog
 ### **WORK IN PROGRESS**
 - (@GermanBluefox) Added DNS-01 support for Hostinger (#438)
+- (@GermanBluefox) Dependencies have been updated
+- (@GermanBluefox) The log shows the actual reason if a DNS-01 provider rejects the zone lookup, e.g. because of a wrong Cloudflare token
 
 ### 5.1.0 (2026-12-05)
 - (@GermanBluefox) The port of the own HTTP-01 challenge server is reported to the used resources registry of js-controller 8 as a port the instance possibly occupies (`common.declareUsedResources: true`)
