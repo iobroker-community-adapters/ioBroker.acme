@@ -18,7 +18,11 @@
  *
  * There is no endpoint listing the account's zones, so the zone is found by
  * reading each parent of the host until one answers; 404/422 mean "not a zone
- * on this account". Record names are relative to the zone, or "@" at the apex.
+ * on this account". A successful read does not prove the name is a zone,
+ * though: Hostinger answers it for a subdomain too and only rejects the write
+ * with 404 ("[DNS:4009] Domain not found"). set() therefore drops a zone whose
+ * PUT fails with 404 and goes on with the next parent. Record names are
+ * relative to the zone, or "@" at the apex.
  *
  * The API works on whole record sets (name + type). PUT with overwrite false
  * appends a value, which is what a domain and its wildcard need: both put a
@@ -39,6 +43,9 @@ class HostingerError extends Error {
         this.status = status;
     }
 }
+/** No (further) candidate answered as a zone. */
+class NoZoneError extends Error {
+}
 /** A TXT content matches with or without the surrounding quotes. */
 function sameValue(content, value) {
     return content === value || content === `"${value}"`;
@@ -50,6 +57,8 @@ class Hostinger01Challenge {
     log;
     doFetch;
     zoneByHost = new Map();
+    /** Zones whose PUT for this host failed with 404. */
+    rejectedByHost = new Map();
     constructor(options) {
         if (!options?.token) {
             throw new Error('Hostinger DNS-01 needs a Hostinger API token (hPanel -> API) in the DNS-01 token field');
@@ -100,8 +109,13 @@ class Hostinger01Challenge {
         if (cached) {
             return cached;
         }
-        // Whatever the caller already worked out is worth trying first.
-        const candidates = challenge.dnsZone ? [challenge.dnsZone, ...(0, dns_01_hetzner_1.zoneCandidates)(host)] : (0, dns_01_hetzner_1.zoneCandidates)(host);
+        // Whatever the caller already worked out is worth trying first, unless a
+        // PUT has already rejected it (the caller's dnsZone comes from zones()).
+        const rejected = this.rejectedByHost.get(host);
+        const all = challenge.dnsZone
+            ? [challenge.dnsZone.toLowerCase(), ...(0, dns_01_hetzner_1.zoneCandidates)(host)]
+            : (0, dns_01_hetzner_1.zoneCandidates)(host);
+        const candidates = [...new Set(all)].filter(c => !rejected?.has(c));
         for (const candidate of candidates) {
             try {
                 await this.request('GET', this.zonePath(candidate));
@@ -115,7 +129,7 @@ class Hostinger01Challenge {
             this.zoneByHost.set(host, candidate);
             return candidate;
         }
-        throw new Error(`No Hostinger zone found for ${host} (tried ${candidates.join(', ')})`);
+        throw new NoZoneError(`No Hostinger zone found for ${host} (tried ${candidates.join(', ')})`);
     }
     async readTxtSet(zone, name) {
         const sets = await this.request('GET', this.zonePath(zone));
@@ -140,20 +154,48 @@ class Hostinger01Challenge {
     async set(data) {
         const { challenge } = data;
         const host = challenge.dnsHost;
-        const zone = await this.resolveZone(challenge);
-        this.log(`adding TXT ${host} in zone ${zone}`);
-        await this.request('PUT', this.zonePath(zone), {
-            overwrite: false,
-            zone: [
-                {
-                    name: (0, dns_01_hetzner_1.relativeName)(host, zone),
-                    type: 'TXT',
-                    ttl: this.ttl,
-                    records: [{ content: challenge.dnsAuthorization }],
-                },
-            ],
-        });
-        return null;
+        const tried = [];
+        let lastError;
+        for (;;) {
+            let zone;
+            try {
+                zone = await this.resolveZone(challenge);
+            }
+            catch (err) {
+                if (lastError && err instanceof NoZoneError) {
+                    throw new Error(`No Hostinger zone accepted TXT ${host} (tried ${tried.join(', ')}): ${lastError.message}`);
+                }
+                throw err;
+            }
+            this.log(`adding TXT ${host} in zone ${zone}`);
+            try {
+                await this.request('PUT', this.zonePath(zone), {
+                    overwrite: false,
+                    zone: [
+                        {
+                            name: (0, dns_01_hetzner_1.relativeName)(host, zone),
+                            type: 'TXT',
+                            ttl: this.ttl,
+                            records: [{ content: challenge.dnsAuthorization }],
+                        },
+                    ],
+                });
+                return null;
+            }
+            catch (err) {
+                // The read succeeds for a subdomain too; only the write tells it is no zone.
+                if (!(err instanceof HostingerError) || err.status !== 404) {
+                    throw err;
+                }
+                this.log(`zone ${zone} rejected TXT ${host}, trying the parent domain: ${err.message}`);
+                tried.push(zone);
+                lastError = err;
+                this.zoneByHost.delete(host);
+                const rejected = this.rejectedByHost.get(host) || new Set();
+                rejected.add(zone);
+                this.rejectedByHost.set(host, rejected);
+            }
+        }
     }
     async get(data) {
         const { challenge } = data;
