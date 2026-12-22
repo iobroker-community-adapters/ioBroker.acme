@@ -25,6 +25,7 @@ import { create as createIonosChallenge } from './lib/dns-01-ionos';
 import { create as createHetznerChallenge } from './lib/dns-01-hetzner';
 import { create as createDynuChallenge } from './lib/dns-01-dynu';
 import { create as createHostingerChallenge } from './lib/dns-01-hostinger';
+import { collectionsToPurge, RUN_REPORT_STATE, type CollectionRunResult, type RunReport } from './lib/collections';
 
 /**
  * DNS-01 providers implemented in this adapter because no acme-dns-01-*
@@ -85,6 +86,8 @@ class AcmeAdapter extends utils.Adapter {
     private http01NeedsPort = false;
     /** Kept apart from the challenge handler so the state is cleared either way. */
     private http01Publisher: ChallengePublisher | null = null;
+    /** Why a configured challenge could not be set up, for the run report. */
+    private readonly challengeErrors: string[] = [];
 
     /**
      * Safely extract an error message from an unknown error value.
@@ -147,27 +150,48 @@ class AcmeAdapter extends utils.Adapter {
 
         this.certManager = new CertificateManager({ adapter: this });
 
+        // Shown in the Status tab of the instance settings
+        const report: RunReport = { ts: 0, error: null, collections: {} };
+
         if (!this.config?.collections?.length) {
-            this.terminate('No collections configured - nothing to order');
+            report.error = 'No collections configured - nothing to order';
+            await this.saveRunReport(report);
+            this.terminate(report.error);
         } else if (!this.config.maintainerEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(this.config.maintainerEmail)) {
-            this.terminate('Invalid or missing maintainer email address');
+            report.error = 'Invalid or missing maintainer email address';
+            await this.saveRunReport(report);
+            this.terminate(report.error);
         } else {
             // Setup challenges
             await this.initChallenges();
 
             if (!Object.keys(this.challenges).length) {
-                this.log.error('Failed to initiate any challenges');
+                const reasons = this.challengeErrors.length
+                    ? this.challengeErrors.join('; ')
+                    : 'neither http-01 nor dns-01 is enabled';
+                report.error = `Failed to initiate any challenges: ${reasons}`;
+                this.log.error(report.error);
             } else {
                 try {
                     // Init ACME/account, etc
                     await this.initAcme();
-
-                    // Loop round collections and generate certs
-                    for (const collection of this.config.collections) {
-                        await this.generateCollection(collection);
-                    }
                 } catch (err) {
-                    this.log.error(`Failed in ACME init/generation: ${AcmeAdapter.getErrorMessage(err)}`);
+                    report.error = `Failed in ACME init: ${AcmeAdapter.getErrorMessage(err)}`;
+                    this.log.error(report.error);
+                }
+
+                if (!report.error) {
+                    // Loop round collections and generate certs. One collection
+                    // failing must not keep the others from being renewed.
+                    for (const collection of this.config.collections) {
+                        try {
+                            report.collections[collection.id] = await this.generateCollection(collection);
+                        } catch (err) {
+                            const error = AcmeAdapter.getErrorMessage(err);
+                            this.log.error(`Collection ${collection.id} failed: ${error}`);
+                            report.collections[collection.id] = { result: 'failed', error };
+                        }
+                    }
                 }
             }
         }
@@ -177,11 +201,13 @@ class AcmeAdapter extends utils.Adapter {
             const collections = await this.certManager.getAllCollections();
             if (collections) {
                 this.log.debug(`existingCollectionIds: ${JSON.stringify(Object.keys(collections))}`);
-                for (const [collectionId, collection] of Object.entries(collections)) {
-                    if (collection.from === this.namespace && collection.tsExpires < Date.now()) {
-                        this.log.info(`Removing expired and de-configured collection ${collectionId}`);
-                        await this.certManager.delCollection(collectionId);
-                    }
+                const toPurge = collectionsToPurge(collections, {
+                    namespace: this.namespace,
+                    configuredIds: (this.config.collections || []).map(collection => collection.id),
+                });
+                for (const collectionId of toPurge) {
+                    this.log.info(`Removing expired and de-configured collection ${collectionId}`);
+                    await this.certManager.delCollection(collectionId);
                 }
             } else {
                 this.log.debug(`No collections found`);
@@ -210,7 +236,25 @@ class AcmeAdapter extends utils.Adapter {
             this.log.error(`Failed to restore adapters on same port: ${AcmeAdapter.getErrorMessage(err)}`);
         }
 
+        await this.saveRunReport(report);
+
         this.terminate('Processing complete');
+    }
+
+    /**
+     * Keep the outcome of this run for the Status tab of the instance settings.
+     * A failure here is only logged: it must not hide the outcome in the log.
+     *
+     * @param report what this run did; `ts` is set here
+     */
+    private async saveRunReport(report: RunReport): Promise<void> {
+        report.ts = Date.now();
+        try {
+            await this.createInfoState(RUN_REPORT_STATE, 'Result of the last run');
+            await this.setStateAsync(RUN_REPORT_STATE, JSON.stringify(report), true);
+        } catch (err) {
+            this.log.warn(`Failed to save the result of this run: ${AcmeAdapter.getErrorMessage(err)}`);
+        }
     }
 
     async initChallenges(): Promise<void> {
@@ -304,9 +348,9 @@ class AcmeAdapter extends utils.Adapter {
                     }
                 }
             } catch (err) {
-                this.log.error(
-                    `Failed to load dns-01 challenge module '${this.config.dns01Module}': ${AcmeAdapter.getErrorMessage(err)}`,
-                );
+                const error = `Failed to load dns-01 challenge module '${this.config.dns01Module}': ${AcmeAdapter.getErrorMessage(err)}`;
+                this.log.error(error);
+                this.challengeErrors.push(error);
             }
 
             if (thisChallenge) {
@@ -431,15 +475,27 @@ class AcmeAdapter extends utils.Adapter {
      * instance that was created before this feature.
      */
     private async createHttp01ChallengeState(): Promise<void> {
+        await this.createInfoState(HTTP01_CHALLENGE_STATE, 'Pending HTTP-01 challenge tokens');
+    }
+
+    /**
+     * Create a JSON state below `info`. It is listed in the instanceObjects of
+     * io-package.json too, but an instance created before the state was added
+     * does not get it from there.
+     *
+     * @param id state ID relative to the instance
+     * @param name name of the state
+     */
+    private async createInfoState(id: string, name: string): Promise<void> {
         await this.setObjectNotExistsAsync('info', {
             type: 'channel',
             common: { name: 'Information' },
             native: {},
         });
-        await this.setObjectNotExistsAsync(HTTP01_CHALLENGE_STATE, {
+        await this.setObjectNotExistsAsync(id, {
             type: 'state',
             common: {
-                name: 'Pending HTTP-01 challenge tokens',
+                name,
                 type: 'string',
                 role: 'json',
                 read: true,
@@ -651,7 +707,21 @@ class AcmeAdapter extends utils.Adapter {
         return sorted1.every((val, idx) => val === sorted2[idx]);
     }
 
-    async generateCollection(collection: { id: string; commonName: string; altNames: string }): Promise<void> {
+    /**
+     * Order a certificate for a configured collection if there is none yet, it
+     * is due for renewal or no longer matches the configuration.
+     *
+     * @param collection the configured collection
+     * @param collection.id ID of the collection, also its key in the certificate store
+     * @param collection.commonName domain(s) for the common name, comma separated
+     * @param collection.altNames further domains, comma separated
+     * @returns what happened, for the run report
+     */
+    async generateCollection(collection: {
+        id: string;
+        commonName: string;
+        altNames: string;
+    }): Promise<CollectionRunResult> {
         this.log.debug(`Collection: ${JSON.stringify(collection)}`);
 
         // Create domains now as will be used to test any existing collection.
@@ -713,7 +783,7 @@ class AcmeAdapter extends utils.Adapter {
 
             if (!this.acme) {
                 this.log.error('ACME client not initialized');
-                return;
+                return { result: 'failed', error: 'ACME client not initialized' };
             }
 
             // Replaces Keypairs.generate + export + import + CSR.csr + PEM.packBlock.
@@ -757,45 +827,49 @@ class AcmeAdapter extends utils.Adapter {
                     },
                 });
             } catch (err) {
-                this.log.error(
-                    `Certificate request for ${collection.id} (${domains?.join(', ')}) failed: ${AcmeAdapter.getErrorMessage(err)}`,
-                );
+                const error = AcmeAdapter.getErrorMessage(err);
+                this.log.error(`Certificate request for ${collection.id} (${domains?.join(', ')}) failed: ${error}`);
+                return { result: 'failed', error };
             }
 
             this.log.debug('Done');
 
-            if (certPem) {
-                // auto() returns the full chain; the leaf is the first block.
-                const chainParts = acme.crypto.splitPemChain(certPem);
-                let collectionToSet: CertificateCollection | null = {
-                    from: this.namespace,
-                    key: serverPem,
-                    cert: chainParts[0],
-                    chain: chainParts,
-                    domains,
-                    staging: this.config.useStaging,
-                    tsExpires: 0,
-                };
-
-                // Decode certificate to get expiry.
-                // Kind of handy that this happens to verify certificate looks good too.
-                try {
-                    const crt = x509.parseCert(collectionToSet.cert.toString());
-                    this.log.debug(`New certs notBefore ${crt.notBefore} notAfter ${crt.notAfter}`);
-                    collectionToSet.tsExpires = Date.parse(crt.notAfter);
-                } catch {
-                    this.log.error(`Certificate returned for ${collection.id} looks invalid - not saving`);
-                    collectionToSet = null;
-                }
-
-                if (collectionToSet) {
-                    this.log.debug(`${collection.id} is ${JSON.stringify(collectionToSet)}`);
-                    // Save it
-                    await this.certManager?.setCollection(collection.id, collectionToSet);
-                    this.log.info(`Collection ${collection.id} order success`);
-                }
+            if (!certPem) {
+                this.log.error(`No certificate returned for ${collection.id}`);
+                return { result: 'failed', error: 'No certificate returned' };
             }
+
+            // auto() returns the full chain; the leaf is the first block.
+            const chainParts = acme.crypto.splitPemChain(certPem);
+            const collectionToSet: CertificateCollection = {
+                from: this.namespace,
+                key: serverPem,
+                cert: chainParts[0],
+                chain: chainParts,
+                domains,
+                staging: this.config.useStaging,
+                tsExpires: 0,
+            };
+
+            // Decode certificate to get expiry.
+            // Kind of handy that this happens to verify certificate looks good too.
+            try {
+                const crt = x509.parseCert(collectionToSet.cert.toString());
+                this.log.debug(`New certs notBefore ${crt.notBefore} notAfter ${crt.notAfter}`);
+                collectionToSet.tsExpires = Date.parse(crt.notAfter);
+            } catch {
+                this.log.error(`Certificate returned for ${collection.id} looks invalid - not saving`);
+                return { result: 'failed', error: 'The certificate returned by the CA looks invalid' };
+            }
+
+            this.log.debug(`${collection.id} is ${JSON.stringify(collectionToSet)}`);
+            // Save it
+            await this.certManager?.setCollection(collection.id, collectionToSet);
+            this.log.info(`Collection ${collection.id} order success`);
+            return { result: 'ordered' };
         }
+
+        return { result: 'valid' };
     }
 }
 

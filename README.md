@@ -130,6 +130,11 @@ See [AMCS.js](https://www.npmjs.com/package/acme) for more details.
 -->
 
 ## Changelog
+### **WORK IN PROGRESS**
+- (@GermanBluefox) The Status tab now also lists configured collections that have no certificate yet, shows the time and errors of the last run and warns when a certificate expires within 7 days
+- (@GermanBluefox) Fixed: expired collections were deleted even when they were still configured; now only collections that are no longer configured are removed
+- (@GermanBluefox) An error in one collection no longer stops the other collections from being renewed
+
 ### 5.2.0 (2026-12-21)
 - (@GermanBluefox) Added DNS-01 support for Hostinger (#438)
 - (@GermanBluefox) Dependencies have been updated

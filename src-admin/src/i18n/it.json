@@ -5,5 +5,14 @@
   "custom_acme_domains": "Domini",
   "custom_acme_staging": "Test",
   "custom_acme_expires": "Scade",
-  "custom_acme_expired": "scaduto"
+  "custom_acme_expired": "scaduto",
+  "custom_acme_last_run": "Ultima esecuzione",
+  "custom_acme_no_run": "Nessuna esecuzione registrata finora",
+  "custom_acme_run_failed": "L'ultima esecuzione non è riuscita",
+  "custom_acme_expires_soon": "Scade a breve",
+  "custom_acme_not_ordered": "Non ancora richiesto",
+  "custom_acme_failed": "Richiesta non riuscita",
+  "custom_acme_not_configured": "Non più configurato",
+  "custom_acme_last_error": "Ultimo errore",
+  "custom_acme_none": "Nessuna collezione configurata"
 }
