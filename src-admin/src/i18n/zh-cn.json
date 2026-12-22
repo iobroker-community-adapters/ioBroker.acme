@@ -5,5 +5,14 @@
   "custom_acme_domains": "域",
   "custom_acme_staging": "测试",
   "custom_acme_expires": "过期",
-  "custom_acme_expired": "已到期"
+  "custom_acme_expired": "已到期",
+  "custom_acme_last_run": "上次运行",
+  "custom_acme_no_run": "尚无运行记录",
+  "custom_acme_run_failed": "上次运行失败",
+  "custom_acme_expires_soon": "即将过期",
+  "custom_acme_not_ordered": "尚未申请",
+  "custom_acme_failed": "申请失败",
+  "custom_acme_not_configured": "已不再配置",
+  "custom_acme_last_error": "最近错误",
+  "custom_acme_none": "未配置任何集合"
 }

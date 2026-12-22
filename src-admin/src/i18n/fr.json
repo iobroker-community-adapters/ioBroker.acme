@@ -5,5 +5,14 @@
   "custom_acme_domains": "Domaines",
   "custom_acme_staging": "Test",
   "custom_acme_expires": "Expire",
-  "custom_acme_expired": "expiré"
+  "custom_acme_expired": "expiré",
+  "custom_acme_last_run": "Dernière exécution",
+  "custom_acme_no_run": "Aucune exécution enregistrée pour l'instant",
+  "custom_acme_run_failed": "La dernière exécution a échoué",
+  "custom_acme_expires_soon": "Expire bientôt",
+  "custom_acme_not_ordered": "Pas encore commandé",
+  "custom_acme_failed": "Échec de la commande",
+  "custom_acme_not_configured": "N'est plus configuré",
+  "custom_acme_last_error": "Dernière erreur",
+  "custom_acme_none": "Aucune collection configurée"
 }

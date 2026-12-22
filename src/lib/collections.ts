@@ -1,0 +1,59 @@
+/**
+ * What a run leaves behind for the Status tab of the instance settings, and
+ * which stored collections a run may delete.
+ */
+
+/** State, relative to the instance, that holds the {@link RunReport} of the last run as JSON. */
+export const RUN_REPORT_STATE = 'info.lastRun';
+
+/** Outcome of one configured collection in a run. */
+export interface CollectionRunResult {
+    /**
+     * - `valid`: the stored certificate is still good, nothing was ordered
+     * - `ordered`: a new certificate was ordered and saved
+     * - `failed`: no usable certificate was saved, see `error`
+     */
+    result: 'valid' | 'ordered' | 'failed';
+    error?: string;
+}
+
+/** Written to {@link RUN_REPORT_STATE} at the end of every run. */
+export interface RunReport {
+    /** When the run ended (ms since epoch) */
+    ts: number;
+    /** Why the run could not process any collection, or null */
+    error: string | null;
+    /** Outcome per configured collection, keyed by collection ID. Empty if `error` is set. */
+    collections: Record<string, CollectionRunResult>;
+}
+
+/**
+ * IDs of the stored collections a run should delete: those this instance
+ * created, that are no longer configured and whose certificate has expired.
+ *
+ * A configured collection is never deleted, even when expired: the next run
+ * renews it under the same ID, and until then the adapters using it keep a
+ * certificate and the Status tab keeps showing it.
+ *
+ * @param collections all stored collections, keyed by ID, as `CertificateManager.getAllCollections()` returns them
+ * @param options namespace of this instance (`acme.0`), the configured collection IDs and the current time
+ * @param options.namespace namespace of this instance, e.g. `acme.0`
+ * @param options.configuredIds IDs of the collections configured in this instance
+ * @param options.now current time in ms, `Date.now()` if omitted
+ */
+export function collectionsToPurge(
+    collections: Record<string, { from?: string; tsExpires?: number } | null | undefined>,
+    options: { namespace: string; configuredIds: Iterable<string>; now?: number },
+): string[] {
+    const configured = new Set(options.configuredIds);
+    const now = options.now ?? Date.now();
+    return Object.entries(collections)
+        .filter(
+            ([id, collection]) =>
+                collection?.from === options.namespace &&
+                !configured.has(id) &&
+                typeof collection.tsExpires === 'number' &&
+                collection.tsExpires < now,
+        )
+        .map(([id]) => id);
+}

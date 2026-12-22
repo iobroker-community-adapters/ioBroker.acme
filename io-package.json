@@ -238,6 +238,19 @@
         "def": "{}"
       },
       "native": {}
+    },
+    {
+      "_id": "info.lastRun",
+      "type": "state",
+      "common": {
+        "name": "Result of the last run",
+        "type": "string",
+        "role": "json",
+        "read": true,
+        "write": false,
+        "def": "{}"
+      },
+      "native": {}
     }
   ]
 }
