@@ -68,10 +68,11 @@
     "LICENSE"
   ],
   "scripts": {
+    "test:unit": "mocha \"test/*.test.js\" --ignore \"test/testAdapter.gui.test.js\" --exit",
     "test:package": "mocha test/package --exit",
     "test:gui": "mocha test/testAdapter.gui.test --exit",
     "test:integration": "mocha test/integration --exit && npm run test:gui",
-    "test": "npm run test:package && npm run test:integration",
+    "test": "npm run test:unit && npm run test:package && npm run test:integration",
     "lint": "eslint -c eslint.config.mjs",
     "prepublishOnly": "npm run build",
     "build:tsc": "tsc -p tsconfig.build.json",

@@ -227,7 +227,7 @@ describe('dns-01-hostinger', () => {
             expect.fail('should have thrown');
         } catch (err) {
             expect(err.message).to.contain('No Hostinger zone accepted');
-            expect(err.message).to.contain('_acme-challenge.sub.example.com, sub.example.com, example.com, com');
+            expect(err.message).to.contain('(tried _acme-challenge.sub.example.com, sub.example.com, example.com)');
             expect(err.message).to.contain('[DNS:4009] Domain not found');
         }
     });

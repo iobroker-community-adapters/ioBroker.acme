@@ -24,7 +24,7 @@ Build steps can be run individually:
 ### Test
 ```bash
 npm test                    # All tests (unit + package + integration + gui)
-npm run test:js             # Mocha unit tests
+npm run test:unit           # Mocha unit tests
 npm run test:package        # Package validation
 npm run test:integration    # Integration tests + GUI tests
 npm run test:gui            # GUI tests only
