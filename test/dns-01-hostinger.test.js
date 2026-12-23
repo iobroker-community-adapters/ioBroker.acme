@@ -41,6 +41,32 @@ function account(sets) {
     });
 }
 
+const SUB_URL = '/api/dns/v1/zones/sub.example.com';
+
+/**
+ * Like Hostinger with a subdomain: sub.example.com answers the read but
+ * rejects the write with 404; the subdomain's own child is unprocessable.
+ */
+function subdomainAccount(subPutStatus = 404) {
+    return recorder((method, url) => {
+        if (url.endsWith(ZONE_URL)) {
+            return { body: method === 'GET' ? [] : {} };
+        }
+        if (url.endsWith(SUB_URL)) {
+            if (method === 'GET') {
+                return { body: [] };
+            }
+            return {
+                ok: false,
+                status: subPutStatus,
+                statusText: 'Error',
+                body: { message: '[DNS:4009] Domain not found' },
+            };
+        }
+        return { ok: false, status: 422, statusText: 'Unprocessable Entity' };
+    });
+}
+
 describe('dns-01-hostinger', () => {
     it('requires a token', () => {
         expect(() => hostinger.create({})).to.throw(/token/);
@@ -141,6 +167,68 @@ describe('dns-01-hostinger', () => {
         } catch (err) {
             expect(err.message).to.contain('No Hostinger zone found');
             expect(err.message).to.contain('example.com');
+        }
+    });
+
+    for (const dnsZone of [undefined, 'sub.example.com']) {
+        it(`goes on with the parent when the PUT answers 404 (dnsZone ${dnsZone})`, async () => {
+            const f = subdomainAccount();
+            const logs = [];
+            await hostinger
+                .create({ token: 'tok', fetch: f, log: m => logs.push(m) })
+                .set({ challenge: { ...CHALLENGE, dnsZone } });
+
+            const puts = f.calls.filter(c => c.method === 'PUT');
+            expect(puts.map(c => c.url)).to.deep.equal([
+                `https://developers.hostinger.com${SUB_URL}`,
+                `https://developers.hostinger.com${ZONE_URL}`,
+            ]);
+            expect(puts[1].body).to.deep.equal({
+                overwrite: false,
+                zone: [{ name: '_acme-challenge.sub', type: 'TXT', ttl: 60, records: [{ content: 'VALUE-A' }] }],
+            });
+            expect(logs.some(m => m.includes('sub.example.com rejected'))).to.equal(true);
+        });
+    }
+
+    it('keeps the working zone for remove() and a second set()', async () => {
+        const f = subdomainAccount();
+        const handler = hostinger.create({ token: 'tok', fetch: f });
+        await handler.set({ challenge: { ...CHALLENGE, dnsZone: 'sub.example.com' } });
+        f.calls.length = 0;
+
+        await handler.set({ challenge: { ...CHALLENGE, dnsAuthorization: 'VALUE-B', dnsZone: 'sub.example.com' } });
+        await handler.remove({ challenge: CHALLENGE });
+
+        expect(f.calls.length).to.be.greaterThan(0);
+        expect(f.calls.every(c => c.url.endsWith(ZONE_URL))).to.equal(true);
+    });
+
+    it('throws a PUT error other than 404 without trying the parent', async () => {
+        const f = subdomainAccount(422);
+        try {
+            await hostinger.create({ token: 'tok', fetch: f }).set({ challenge: CHALLENGE });
+            expect.fail('should have thrown');
+        } catch (err) {
+            expect(err.message).to.contain('422');
+            expect(f.calls.filter(c => c.method === 'PUT')).to.have.lengthOf(1);
+            expect(f.calls.some(c => c.url.endsWith(ZONE_URL))).to.equal(false);
+        }
+    });
+
+    it('names the zones it tried when every PUT answers 404', async () => {
+        const f = recorder(method =>
+            method === 'GET'
+                ? { body: [] }
+                : { ok: false, status: 404, statusText: 'Not Found', body: { message: '[DNS:4009] Domain not found' } },
+        );
+        try {
+            await hostinger.create({ token: 'tok', fetch: f }).set({ challenge: CHALLENGE });
+            expect.fail('should have thrown');
+        } catch (err) {
+            expect(err.message).to.contain('No Hostinger zone accepted');
+            expect(err.message).to.contain('(tried _acme-challenge.sub.example.com, sub.example.com, example.com)');
+            expect(err.message).to.contain('[DNS:4009] Domain not found');
         }
     });
 });
