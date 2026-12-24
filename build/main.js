@@ -53,6 +53,7 @@ const dns_01_ionos_1 = require("./lib/dns-01-ionos");
 const dns_01_hetzner_1 = require("./lib/dns-01-hetzner");
 const dns_01_dynu_1 = require("./lib/dns-01-dynu");
 const dns_01_hostinger_1 = require("./lib/dns-01-hostinger");
+const acme_account_1 = require("./lib/acme-account");
 const collections_1 = require("./lib/collections");
 /**
  * DNS-01 providers implemented in this adapter because no acme-dns-01-*
@@ -521,6 +522,10 @@ class AcmeAdapter extends utils.Adapter {
             }
             else if (saved.email && saved.email !== this.config.maintainerEmail) {
                 this.log.warn('Saved account does not match maintainer email, will recreate.');
+            }
+            else if (!(0, acme_account_1.accountMatchesDirectory)(saved.url, directoryUrl)) {
+                // Usually "Use staging server" was switched since the last run.
+                this.log.info(`Saved ACME account was not registered at ${new URL(directoryUrl).host} - registering a new one.`);
             }
             else {
                 this.account = {
