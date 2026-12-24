@@ -25,6 +25,7 @@ import { create as createIonosChallenge } from './lib/dns-01-ionos';
 import { create as createHetznerChallenge } from './lib/dns-01-hetzner';
 import { create as createDynuChallenge } from './lib/dns-01-dynu';
 import { create as createHostingerChallenge } from './lib/dns-01-hostinger';
+import { accountMatchesDirectory } from './lib/acme-account';
 import {
     collectionsToPurge,
     orderProblem,
@@ -562,6 +563,11 @@ class AcmeAdapter extends utils.Adapter {
                 this.log.info('Saved ACME account is in the old ACME.js format - registering a new one.');
             } else if (saved.email && saved.email !== this.config.maintainerEmail) {
                 this.log.warn('Saved account does not match maintainer email, will recreate.');
+            } else if (!accountMatchesDirectory(saved.url, directoryUrl)) {
+                // Usually "Use staging server" was switched since the last run.
+                this.log.info(
+                    `Saved ACME account was not registered at ${new URL(directoryUrl).host} - registering a new one.`,
+                );
             } else {
                 this.account = {
                     url: saved.url ?? null,
