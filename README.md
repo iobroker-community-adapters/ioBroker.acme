@@ -142,7 +142,7 @@ See [AMCS.js](https://www.npmjs.com/package/acme) for more details.
 -->
 
 ## Changelog
-### **WORK IN PROGRESS**
+### 5.3.0 (2026-12-24)
 - (@GermanBluefox) Added a DNS alias for DNS-01 challenges: domains at an unsupported DNS provider can be validated by a CNAME to a domain at a supported one (#400)
 - (@GermanBluefox) The settings warn if a wildcard domain is configured without DNS-01, and such an order is no longer placed (#16)
 - (@GermanBluefox) A collection without a common name is reported clearly instead of failing with an unrelated error (#59)
@@ -176,10 +176,6 @@ See [AMCS.js](https://www.npmjs.com/package/acme) for more details.
 ### 4.0.3 (2026-08-03)
 - (@GermanBluefox) Migrated to admin 8
 - (@GermanBluefox) Adapter requires admin >= 8.0.0 now
-
-### 3.1.0 (2026-05-04)
-- (copilot) Adapter requires node.js >= 22 now
-- (mcm1957) Dependencies have been updated
 
 [Older changelogs can be found there](CHANGELOG_OLD.md)
 

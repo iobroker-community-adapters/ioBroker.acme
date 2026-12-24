@@ -5,5 +5,14 @@
   "custom_acme_domains": "Domeny",
   "custom_acme_staging": "Test",
   "custom_acme_expires": "Wygasa",
-  "custom_acme_expired": "wygasły"
+  "custom_acme_expired": "wygasły",
+  "custom_acme_last_run": "Ostatnie uruchomienie",
+  "custom_acme_no_run": "Brak zarejestrowanych uruchomień",
+  "custom_acme_run_failed": "Ostatnie uruchomienie nie powiodło się",
+  "custom_acme_expires_soon": "Wkrótce wygasa",
+  "custom_acme_not_ordered": "Jeszcze nie zamówiono",
+  "custom_acme_failed": "Zamówienie nie powiodło się",
+  "custom_acme_not_configured": "Nie jest już skonfigurowany",
+  "custom_acme_last_error": "Ostatni błąd",
+  "custom_acme_none": "Brak skonfigurowanych zbiorów"
 }

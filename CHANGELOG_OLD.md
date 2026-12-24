@@ -1,4 +1,8 @@
 # Older changes
+## 3.1.0 (2026-05-04)
+- (copilot) Adapter requires node.js >= 22 now
+- (mcm1957) Dependencies have been updated
+
 ## 3.0.2 (2026-03-10)
 - (@GermanBluefox) Correcting configuration dialog
 - (@GermanBluefox) Added tests for the GUI component
