@@ -1,4 +1,5 @@
 {
+    "A collection contains a wildcard domain (*.example.com). Wildcard domains can only be validated with a DNS-01 challenge. Please activate DNS-01 challenges.": "Una colección contiene un dominio comodín (*.example.com). Los dominios comodín solo se pueden validar con un desafío DNS-01. Active los desafíos DNS-01.",
     "Activate DNS-01 challenge verification.": "Active la verificación de desafío DNS-01.",
     "Activate HTTP-01 challenge verification.": "Active la verificación de desafío HTTP-01.",
     "Alt names": "nombres alternativos",
@@ -22,6 +23,7 @@
     "DNS-01 Token": "Ficha DNS-01",
     "DNS-01 Username": "DNS-01 Nombre de usuario",
     "DNS-01 Verify propagation": "DNS-01 Verificar propagación",
+    "DNS-01 alias domain": "Dominio alias DNS-01",
     "DNS-01 challenge module": "Módulo de desafío DNS-01",
     "DNS-01 module is mandatory": "El módulo DNS-01 es obligatorio",
     "Domain (Common name)": "Dominio (Nombre común)",
@@ -36,6 +38,7 @@
     "Main": "Principal",
     "Maintainer email must be specified": "Se debe especificar el correo electrónico del mantenedor",
     "Maintainer email passed to CA": "Correo electrónico del mantenedor pasado a CA",
+    "Optional, if the DNS provider of your domain is not supported: create a CNAME there from _acme-challenge.your-domain to _acme-challenge.alias-domain and enter the alias domain here.": "Opcional, si el proveedor de DNS de su dominio no es compatible: cree allí un CNAME de _acme-challenge.su-dominio a _acme-challenge.dominio-alias e introduzca aquí el dominio alias.",
     "Own challenge server, stop conflicting adapters": "Servidor de desafíos propio, detener adaptadores en conflicto",
     "Served by another adapter or reverse proxy": "Servido por otro adaptador o proxy inverso",
     "Status": "Estado",

@@ -32,7 +32,7 @@ Storage and use are handled by an interface contained with the [core ioBroker co
 
 Two methods of challenge verification are implemented, and at least one should be enabled on the configuration page.
 
-Note that wildcard certificate orders can only be validated using the DNS-01 challenge.
+Note that wildcard certificate orders can only be validated using the DNS-01 challenge. The settings show a warning if a collection contains a wildcard domain and DNS-01 is not active, and the adapter does not place such an order.
 
 #### HTTP-01
 
@@ -120,6 +120,18 @@ Various DNS-01 challenge plugins are implemented for popular domain hosting plat
 
 For Hostinger, create an API token in hPanel under API and enter it in the DNS-01 token field.
 
+##### DNS alias
+
+If the DNS provider of your domain is not supported, the challenge can be answered by another domain that is hosted at a supported provider, e.g. deSEC or DuckDNS:
+
+1. At the provider of your domain, create a CNAME record once for every domain of the certificate: `_acme-challenge.example.com` → `_acme-challenge.alias.example.net`. A wildcard uses the same record as its base domain.
+2. Select the provider of the alias domain as DNS-01 challenge module and enter its credentials.
+3. Enter `alias.example.net` as **DNS-01 alias domain**.
+
+The adapter then creates all DNS-01 records below the alias domain, for all collections of the instance. If the CNAME is missing or points to another name, a warning is logged.
+
+DuckDNS stores only one TXT value per domain. An alias at DuckDNS is therefore only suitable for collections with a single domain and not for a domain together with its wildcard.
+
 #### References
 
 See [AMCS.js](https://www.npmjs.com/package/acme) for more details.
@@ -131,6 +143,9 @@ See [AMCS.js](https://www.npmjs.com/package/acme) for more details.
 
 ## Changelog
 ### **WORK IN PROGRESS**
+- (@GermanBluefox) Added a DNS alias for DNS-01 challenges: domains at an unsupported DNS provider can be validated by a CNAME to a domain at a supported one (#400)
+- (@GermanBluefox) The settings warn if a wildcard domain is configured without DNS-01, and such an order is no longer placed (#16)
+- (@GermanBluefox) A collection without a common name is reported clearly instead of failing with an unrelated error (#59)
 - (@GermanBluefox) Added missing translations in the settings
 - (@GermanBluefox) The Status tab now also lists configured collections that have no certificate yet, shows the time and errors of the last run and warns when a certificate expires within 7 days
 - (@GermanBluefox) Fixed: expired collections were deleted even when they were still configured; now only collections that are no longer configured are removed

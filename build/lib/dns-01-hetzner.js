@@ -34,6 +34,7 @@ exports.Hetzner01Challenge = void 0;
 exports.relativeName = relativeName;
 exports.zoneCandidates = zoneCandidates;
 exports.create = create;
+const promises_1 = require("node:timers/promises");
 const DEFAULT_BASE_URL = 'https://api.hetzner.cloud/v1';
 const DEFAULT_TTL = 60;
 /** The record name relative to its zone; "@" at the apex. */
@@ -60,6 +61,7 @@ class Hetzner01Challenge {
     ttl;
     log;
     doFetch;
+    delay;
     zoneByHost = new Map();
     constructor(options) {
         if (!options?.token) {
@@ -70,6 +72,7 @@ class Hetzner01Challenge {
         this.ttl = options.ttl || DEFAULT_TTL;
         this.log = options.log || (() => { });
         this.doFetch = options.fetch || fetch;
+        this.delay = options.delay || promises_1.setTimeout;
     }
     async request(method, path, body, retried = false) {
         const headers = {
@@ -91,7 +94,7 @@ class Hetzner01Challenge {
             const parsed = header ? Number(header) : NaN;
             const after = Number.isFinite(parsed) && parsed >= 0 ? parsed : 1;
             this.log(`rate limited, retrying in ${after}s`);
-            await new Promise(resolve => setTimeout(resolve, after * 1000));
+            await this.delay(after * 1000);
             return this.request(method, path, body, true);
         }
         if (!response.ok) {

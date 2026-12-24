@@ -172,6 +172,7 @@
     "bind": "",
     "dns01Active": false,
     "dns01Module": "",
+    "dns01Alias": "",
     "dns01OapiUser": "",
     "dns01OapiKey": "",
     "dns01OclientIp": "",

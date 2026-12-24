@@ -293,6 +293,7 @@ class AcmeAdapter extends utils.Adapter {
                     // propagation delay of its own, so the generic default from
                     // io-package.json applies.
                     dns01Options.log = (message) => this.log.debug(`dns-01: ${message}`);
+                    dns01Options.delay = (ms) => this.delay(ms);
                     break;
                 case 'acme-dns-01-ednsde':
                     // eDNS' set() polls the zone's authoritative nameservers
@@ -495,10 +496,17 @@ class AcmeAdapter extends utils.Adapter {
         acme.setLogger(message => this.log.debug(`acme-client: ${message}`));
         // ACME.js sent a packageAgent; keep identifying ourselves to the CA.
         acme.axios.defaults.headers.common['User-Agent'] = `${package_json_1.default.name}/${package_json_1.default.version}`;
+        const dnsAlias = (0, greenlock_challenge_shim_1.normalizeDnsAlias)(this.config.dns01Alias);
+        if (dnsAlias && this.challenges['dns-01']) {
+            this.log.debug(`dns-01: records are created for the alias domain ${dnsAlias}`);
+        }
         // Wrap every challenge handler so acme-client can drive it.
         for (const [type, handler] of Object.entries(this.challenges)) {
             this.shims[type] = (0, greenlock_challenge_shim_1.createChallengeShim)(handler, {
                 log: message => this.log.debug(`${type}: ${message}`),
+                warn: message => this.log.warn(`${type}: ${message}`),
+                delay: ms => this.delay(ms),
+                dnsAlias,
             });
         }
         // Try and load a saved account
@@ -672,6 +680,12 @@ class AcmeAdapter extends utils.Adapter {
      */
     async generateCollection(collection) {
         this.log.debug(`Collection: ${JSON.stringify(collection)}`);
+        // The settings refuse this, but only while the Collections tab is open (#59).
+        if (!collection.commonName?.trim()) {
+            const error = 'No common name is configured';
+            this.log.error(`Collection ${collection.id}: ${error}`);
+            return { result: 'failed', error };
+        }
         // Create domains now as will be used to test any existing collection.
         const domains = collection.commonName
             .split(',')
@@ -723,6 +737,11 @@ class AcmeAdapter extends utils.Adapter {
             }
         }
         if (create) {
+            const problem = (0, collections_1.orderProblem)(domains, Object.keys(this.challenges));
+            if (problem) {
+                this.log.error(`Collection ${collection.id}: ${problem}`);
+                return { result: 'failed', error: problem };
+            }
             // stopAdaptersOnSamePort can be called many times as has its own checks to prevent unnecessary action.
             await this.stopAdaptersOnSamePort();
             if (!this.acme) {

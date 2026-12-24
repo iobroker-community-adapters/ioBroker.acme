@@ -1,4 +1,5 @@
 {
+    "A collection contains a wildcard domain (*.example.com). Wildcard domains can only be validated with a DNS-01 challenge. Please activate DNS-01 challenges.": "A collection contains a wildcard domain (*.example.com). Wildcard domains can only be validated with a DNS-01 challenge. Please activate DNS-01 challenges.",
     "Activate DNS-01 challenge verification.": "Activate DNS-01 challenge verification.",
     "Activate HTTP-01 challenge verification.": "Activate HTTP-01 challenge verification.",
     "Alt names": "Alt names",
@@ -22,6 +23,7 @@
     "DNS-01 Token": "DNS-01 Token",
     "DNS-01 Username": "DNS-01 Username",
     "DNS-01 Verify propagation": "DNS-01 Verify propagation",
+    "DNS-01 alias domain": "DNS-01 alias domain",
     "DNS-01 challenge module": "DNS-01 challenge module",
     "DNS-01 module is mandatory": "DNS-01 module is mandatory",
     "Domain (Common name)": "Domain (Common name)",
@@ -36,6 +38,7 @@
     "Main": "Main",
     "Maintainer email must be specified": "Maintainer email must be specified",
     "Maintainer email passed to CA": "Maintainer email passed to CA",
+    "Optional, if the DNS provider of your domain is not supported: create a CNAME there from _acme-challenge.your-domain to _acme-challenge.alias-domain and enter the alias domain here.": "Optional, if the DNS provider of your domain is not supported: create a CNAME there from _acme-challenge.your-domain to _acme-challenge.alias-domain and enter the alias domain here.",
     "Own challenge server, stop conflicting adapters": "Own challenge server, stop conflicting adapters",
     "Served by another adapter or reverse proxy": "Served by another adapter or reverse proxy",
     "Status": "Status",

@@ -33,6 +33,7 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.Hostinger01Challenge = void 0;
 exports.create = create;
+const promises_1 = require("node:timers/promises");
 const dns_01_hetzner_1 = require("./dns-01-hetzner");
 const DEFAULT_BASE_URL = 'https://developers.hostinger.com';
 const DEFAULT_TTL = 60;
@@ -56,6 +57,7 @@ class Hostinger01Challenge {
     ttl;
     log;
     doFetch;
+    delay;
     zoneByHost = new Map();
     /** Zones whose PUT for this host failed with 404. */
     rejectedByHost = new Map();
@@ -68,6 +70,7 @@ class Hostinger01Challenge {
         this.ttl = options.ttl || DEFAULT_TTL;
         this.log = options.log || (() => { });
         this.doFetch = options.fetch || fetch;
+        this.delay = options.delay || promises_1.setTimeout;
     }
     async request(method, path, body, retried = false) {
         const headers = {
@@ -88,7 +91,7 @@ class Hostinger01Challenge {
             const parsed = header ? Number(header) : NaN;
             const after = Number.isFinite(parsed) && parsed >= 0 ? parsed : 1;
             this.log(`rate limited, retrying in ${after}s`);
-            await new Promise(resolve => setTimeout(resolve, after * 1000));
+            await this.delay(after * 1000);
             return this.request(method, path, body, true);
         }
         if (!response.ok) {

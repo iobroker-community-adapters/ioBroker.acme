@@ -97,13 +97,19 @@ describe('dns-01-hetzner', () => {
             if (url.includes('/zones?name=example.com')) {
                 seen++;
                 if (seen === 1) {
-                    return { ok: false, status: 429, headers: { 'Retry-After': '0' } };
+                    return { ok: false, status: 429, headers: { 'Retry-After': '7' } };
                 }
                 return { body: { zones: [{ id: 7, name: 'example.com' }] } };
             }
             return { body: { zones: [] } };
         });
-        await hetzner.create({ token: 'tok', fetch: f }).set({ challenge: CHALLENGE });
+        const waits = [];
+        const delay = ms => {
+            waits.push(ms);
+            return Promise.resolve();
+        };
+        await hetzner.create({ token: 'tok', fetch: f, delay }).set({ challenge: CHALLENGE });
+        expect(waits).to.deep.equal([7000]);
         expect(seen).to.equal(2);
         expect(f.calls.find(c => c.method === 'POST').url).to.contain('/zones/7/');
     });

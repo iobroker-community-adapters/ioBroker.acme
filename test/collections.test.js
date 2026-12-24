@@ -8,7 +8,7 @@
  */
 
 const { expect } = require('chai');
-const { collectionsToPurge, RUN_REPORT_STATE } = require('../build/lib/collections');
+const { collectionsToPurge, orderProblem, RUN_REPORT_STATE } = require('../build/lib/collections');
 
 const now = Date.UTC(2026, 11, 22);
 const day = 24 * 60 * 60 * 1000;
@@ -63,5 +63,21 @@ describe('collectionsToPurge', () => {
 
     it('reports into the state the Status tab reads', () => {
         expect(RUN_REPORT_STATE).to.equal('info.lastRun');
+    });
+});
+
+describe('orderProblem', () => {
+    it('refuses a wildcard if only http-01 is available and names it', () => {
+        const problem = orderProblem(['example.com', '*.example.com'], ['http-01']);
+        expect(problem).to.contain('DNS-01');
+        expect(problem).to.contain('*.example.com');
+    });
+
+    it('accepts a wildcard if dns-01 is available', () => {
+        expect(orderProblem(['example.com', '*.example.com'], ['http-01', 'dns-01'])).to.equal(null);
+    });
+
+    it('accepts plain domains with http-01', () => {
+        expect(orderProblem(['example.com', 'www.example.com'], ['http-01'])).to.equal(null);
     });
 });
