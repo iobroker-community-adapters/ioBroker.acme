@@ -1,4 +1,5 @@
 {
+    "A collection contains a wildcard domain (*.example.com). Wildcard domains can only be validated with a DNS-01 challenge. Please activate DNS-01 challenges.": "Kolekcja zawiera domenę wieloznaczną (*.example.com). Domeny wieloznaczne można zweryfikować tylko za pomocą wyzwania DNS-01. Włącz wyzwania DNS-01.",
     "Activate DNS-01 challenge verification.": "Aktywuj weryfikację wezwania DNS-01.",
     "Activate HTTP-01 challenge verification.": "Aktywuj weryfikację prowokacyjną HTTP-01.",
     "Alt names": "Alternatywne nazwy",
@@ -22,6 +23,7 @@
     "DNS-01 Token": "Token DNS-01",
     "DNS-01 Username": "Nazwa użytkownika DNS-01",
     "DNS-01 Verify propagation": "DNS-01 Sprawdź propagację",
+    "DNS-01 alias domain": "Domena aliasu DNS-01",
     "DNS-01 challenge module": "Moduł wyzwania DNS-01",
     "DNS-01 module is mandatory": "Moduł DNS-01 jest obowiązkowy",
     "Domain (Common name)": "Domena (nazwa zwyczajowa)",
@@ -36,6 +38,7 @@
     "Main": "Główne",
     "Maintainer email must be specified": "Adres e-mail opiekuna musi być określony",
     "Maintainer email passed to CA": "E-mail opiekuna przekazany do urzędu certyfikacji",
+    "Optional, if the DNS provider of your domain is not supported: create a CNAME there from _acme-challenge.your-domain to _acme-challenge.alias-domain and enter the alias domain here.": "Opcjonalnie, jeśli dostawca DNS Twojej domeny nie jest obsługiwany: utwórz tam CNAME z _acme-challenge.twoja-domena do _acme-challenge.domena-aliasu i wpisz tutaj domenę aliasu.",
     "Own challenge server, stop conflicting adapters": "Własny serwer wyzwań, zatrzymaj konfliktowe adaptery",
     "Served by another adapter or reverse proxy": "Obsługiwane przez inny adapter lub odwrotne proxy",
     "Status": "Status",

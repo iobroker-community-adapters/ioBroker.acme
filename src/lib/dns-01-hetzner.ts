@@ -29,6 +29,8 @@
  * need: both put a value on one _acme-challenge name.
  */
 
+import { setTimeout as defaultDelay } from 'node:timers/promises';
+
 const DEFAULT_BASE_URL = 'https://api.hetzner.cloud/v1';
 const DEFAULT_TTL = 60;
 
@@ -39,6 +41,8 @@ export interface Hetzner01Options {
     ttl?: number;
     baseUrl?: string;
     fetch?: typeof fetch;
+    /** Waits the given time in ms; the adapter passes its own, which ends on unload */
+    delay?: (ms: number) => Promise<unknown>;
 }
 
 interface HetznerZone {
@@ -80,6 +84,7 @@ class Hetzner01Challenge {
     private readonly ttl: number;
     private readonly log: (message: string) => void;
     private readonly doFetch: typeof fetch;
+    private readonly delay: (ms: number) => Promise<unknown>;
     private readonly zoneByHost = new Map<string, HetznerZone>();
 
     constructor(options: Hetzner01Options) {
@@ -91,6 +96,7 @@ class Hetzner01Challenge {
         this.ttl = options.ttl || DEFAULT_TTL;
         this.log = options.log || ((): void => {});
         this.doFetch = options.fetch || fetch;
+        this.delay = options.delay || defaultDelay;
     }
 
     private async request<T>(method: string, path: string, body?: unknown, retried = false): Promise<T | null> {
@@ -115,7 +121,7 @@ class Hetzner01Challenge {
             const parsed = header ? Number(header) : NaN;
             const after = Number.isFinite(parsed) && parsed >= 0 ? parsed : 1;
             this.log(`rate limited, retrying in ${after}s`);
-            await new Promise(resolve => setTimeout(resolve, after * 1000));
+            await this.delay(after * 1000);
             return this.request<T>(method, path, body, true);
         }
 

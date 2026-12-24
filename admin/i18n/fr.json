@@ -1,4 +1,5 @@
 {
+    "A collection contains a wildcard domain (*.example.com). Wildcard domains can only be validated with a DNS-01 challenge. Please activate DNS-01 challenges.": "Une collection contient un domaine générique (*.example.com). Les domaines génériques ne peuvent être validés qu'avec un défi DNS-01. Veuillez activer les défis DNS-01.",
     "Activate DNS-01 challenge verification.": "Activez la vérification par challenge DNS-01.",
     "Activate HTTP-01 challenge verification.": "Activez la vérification par challenge HTTP-01.",
     "Alt names": "Noms alternatifs",
@@ -22,6 +23,7 @@
     "DNS-01 Token": "Jeton DNS-01",
     "DNS-01 Username": "Nom d'utilisateur DNS-01",
     "DNS-01 Verify propagation": "DNS-01 Vérifier la propagation",
+    "DNS-01 alias domain": "Domaine alias DNS-01",
     "DNS-01 challenge module": "Module de défi DNS-01",
     "DNS-01 module is mandatory": "Le module DNS-01 est obligatoire",
     "Domain (Common name)": "Domaine (Nom commun)",
@@ -36,6 +38,7 @@
     "Main": "Principal",
     "Maintainer email must be specified": "L'adresse e-mail du responsable doit être spécifiée",
     "Maintainer email passed to CA": "E-mail du responsable transmis à CA",
+    "Optional, if the DNS provider of your domain is not supported: create a CNAME there from _acme-challenge.your-domain to _acme-challenge.alias-domain and enter the alias domain here.": "Facultatif, si le fournisseur DNS de votre domaine n'est pas pris en charge : créez-y un CNAME de _acme-challenge.votre-domaine vers _acme-challenge.domaine-alias et saisissez ici le domaine alias.",
     "Own challenge server, stop conflicting adapters": "Serveur de défis propre, arrêter les adaptateurs en conflit",
     "Served by another adapter or reverse proxy": "Servi par un autre adaptateur ou un proxy inverse",
     "Status": "Statut",

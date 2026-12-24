@@ -20,12 +20,18 @@ import {
     type ChallengePublisher,
     type PublishedChallenges,
 } from './lib/http-01-challenge-publisher';
-import { createChallengeShim, type ChallengeShim } from './lib/greenlock-challenge-shim';
+import { createChallengeShim, normalizeDnsAlias, type ChallengeShim } from './lib/greenlock-challenge-shim';
 import { create as createIonosChallenge } from './lib/dns-01-ionos';
 import { create as createHetznerChallenge } from './lib/dns-01-hetzner';
 import { create as createDynuChallenge } from './lib/dns-01-dynu';
 import { create as createHostingerChallenge } from './lib/dns-01-hostinger';
-import { collectionsToPurge, RUN_REPORT_STATE, type CollectionRunResult, type RunReport } from './lib/collections';
+import {
+    collectionsToPurge,
+    orderProblem,
+    RUN_REPORT_STATE,
+    type CollectionRunResult,
+    type RunReport,
+} from './lib/collections';
 
 /**
  * DNS-01 providers implemented in this adapter because no acme-dns-01-*
@@ -304,6 +310,7 @@ class AcmeAdapter extends utils.Adapter {
                     // propagation delay of its own, so the generic default from
                     // io-package.json applies.
                     dns01Options.log = (message: string) => this.log.debug(`dns-01: ${message}`);
+                    dns01Options.delay = (ms: number) => this.delay(ms);
                     break;
                 case 'acme-dns-01-ednsde':
                     // eDNS' set() polls the zone's authoritative nameservers
@@ -529,10 +536,18 @@ class AcmeAdapter extends utils.Adapter {
         // ACME.js sent a packageAgent; keep identifying ourselves to the CA.
         acme.axios.defaults.headers.common['User-Agent'] = `${pkg.name}/${pkg.version}`;
 
+        const dnsAlias = normalizeDnsAlias(this.config.dns01Alias);
+        if (dnsAlias && this.challenges['dns-01']) {
+            this.log.debug(`dns-01: records are created for the alias domain ${dnsAlias}`);
+        }
+
         // Wrap every challenge handler so acme-client can drive it.
         for (const [type, handler] of Object.entries(this.challenges)) {
             this.shims[type] = createChallengeShim(handler, {
                 log: message => this.log.debug(`${type}: ${message}`),
+                warn: message => this.log.warn(`${type}: ${message}`),
+                delay: ms => this.delay(ms),
+                dnsAlias,
             });
         }
 
@@ -724,6 +739,13 @@ class AcmeAdapter extends utils.Adapter {
     }): Promise<CollectionRunResult> {
         this.log.debug(`Collection: ${JSON.stringify(collection)}`);
 
+        // The settings refuse this, but only while the Collections tab is open (#59).
+        if (!collection.commonName?.trim()) {
+            const error = 'No common name is configured';
+            this.log.error(`Collection ${collection.id}: ${error}`);
+            return { result: 'failed', error };
+        }
+
         // Create domains now as will be used to test any existing collection.
         const domains = collection.commonName
             .split(',')
@@ -778,6 +800,12 @@ class AcmeAdapter extends utils.Adapter {
         }
 
         if (create) {
+            const problem = orderProblem(domains, Object.keys(this.challenges));
+            if (problem) {
+                this.log.error(`Collection ${collection.id}: ${problem}`);
+                return { result: 'failed', error: problem };
+            }
+
             // stopAdaptersOnSamePort can be called many times as has its own checks to prevent unnecessary action.
             await this.stopAdaptersOnSamePort();
 

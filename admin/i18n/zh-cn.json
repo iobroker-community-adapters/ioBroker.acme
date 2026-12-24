@@ -1,4 +1,5 @@
 {
+    "A collection contains a wildcard domain (*.example.com). Wildcard domains can only be validated with a DNS-01 challenge. Please activate DNS-01 challenges.": "某个集合包含通配符域名 (*.example.com)。通配符域名只能通过 DNS-01 挑战进行验证。请启用 DNS-01 挑战。",
     "Activate DNS-01 challenge verification.": "激活 DNS-01 质询验证。",
     "Activate HTTP-01 challenge verification.": "激活 HTTP-01 质询验证。",
     "Alt names": "别名",
@@ -22,6 +23,7 @@
     "DNS-01 Token": "DNS-01 令牌",
     "DNS-01 Username": "DNS-01 用户名",
     "DNS-01 Verify propagation": "DNS-01 验证传播",
+    "DNS-01 alias domain": "DNS-01 别名域名",
     "DNS-01 challenge module": "DNS-01 挑战模块",
     "DNS-01 module is mandatory": "DNS-01 模块是强制性的",
     "Domain (Common name)": "域（通用名称）",
@@ -36,6 +38,7 @@
     "Main": "常规",
     "Maintainer email must be specified": "必须指定维护者电子邮件",
     "Maintainer email passed to CA": "传递给 CA 的维护者电子邮件",
+    "Optional, if the DNS provider of your domain is not supported: create a CNAME there from _acme-challenge.your-domain to _acme-challenge.alias-domain and enter the alias domain here.": "可选，适用于您的域名的 DNS 提供商不受支持的情况：请在该提供商处创建从 _acme-challenge.您的域名 指向 _acme-challenge.别名域名 的 CNAME，并在此处输入别名域名。",
     "Own challenge server, stop conflicting adapters": "自有质询服务器，停止冲突的适配器",
     "Served by another adapter or reverse proxy": "由其他适配器或反向代理提供服务",
     "Status": "Status",

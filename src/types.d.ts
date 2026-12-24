@@ -44,6 +44,8 @@ export interface AcmeAdapterConfig {
         | 'acme-dns-01-hostinger'
         | 'acme-dns-01-desec'
         | 'acme-dns-01-powerdns';
+    /** Domain that receives the dns-01 records; the validated domains point to it with a CNAME */
+    dns01Alias: string;
     dns01ObaseUrl: string;
     dns01OapiUser: string;
     dns01OapiKey: string;

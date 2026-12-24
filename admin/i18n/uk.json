@@ -1,4 +1,5 @@
 {
+    "A collection contains a wildcard domain (*.example.com). Wildcard domains can only be validated with a DNS-01 challenge. Please activate DNS-01 challenges.": "Колекція містить домен із символом підстановки (*.example.com). Такі домени можна підтвердити лише за допомогою завдання DNS-01. Увімкніть завдання DNS-01.",
     "Activate DNS-01 challenge verification.": "Активуйте перевірку виклику DNS-01.",
     "Activate HTTP-01 challenge verification.": "Активуйте перевірку виклику HTTP-01.",
     "Alt names": "Альтернативні імена",
@@ -22,6 +23,7 @@
     "DNS-01 Token": "Маркер DNS-01",
     "DNS-01 Username": "Ім'я користувача DNS-01",
     "DNS-01 Verify propagation": "DNS-01 Перевірте поширення",
+    "DNS-01 alias domain": "Домен-псевдонім DNS-01",
     "DNS-01 challenge module": "Модуль виклику DNS-01",
     "DNS-01 module is mandatory": "Модуль DNS-01 обов'язковий",
     "Domain (Common name)": "Домен (загальна назва)",
@@ -36,6 +38,7 @@
     "Main": "Основні",
     "Maintainer email must be specified": "Потрібно вказати електронну адресу супроводжуючого",
     "Maintainer email passed to CA": "Електронну адресу спеціаліста з обслуговування передано до CA",
+    "Optional, if the DNS provider of your domain is not supported: create a CNAME there from _acme-challenge.your-domain to _acme-challenge.alias-domain and enter the alias domain here.": "Необов'язково, якщо DNS-провайдер вашого домену не підтримується: створіть там CNAME з _acme-challenge.ваш-домен на _acme-challenge.домен-псевдонім і вкажіть тут домен-псевдонім.",
     "Own challenge server, stop conflicting adapters": "Власний сервер перевірок, зупиняти конфліктні адаптери",
     "Served by another adapter or reverse proxy": "Віддається іншим адаптером або зворотним проксі",
     "Status": "Статус",

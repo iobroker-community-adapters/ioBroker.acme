@@ -1,4 +1,5 @@
 {
+    "A collection contains a wildcard domain (*.example.com). Wildcard domains can only be validated with a DNS-01 challenge. Please activate DNS-01 challenges.": "Een collectie bevat een wildcarddomein (*.example.com). Wildcarddomeinen kunnen alleen met een DNS-01-challenge worden gevalideerd. Activeer DNS-01-challenges.",
     "Activate DNS-01 challenge verification.": "Activeer DNS-01 uitdagingsverificatie.",
     "Activate HTTP-01 challenge verification.": "Activeer HTTP-01 challenge-verificatie.",
     "Alt names": "Alternatieve namen",
@@ -22,6 +23,7 @@
     "DNS-01 Token": "DNS-01-token",
     "DNS-01 Username": "DNS-01 Gebruikersnaam",
     "DNS-01 Verify propagation": "DNS-01 Controleer de verspreiding",
+    "DNS-01 alias domain": "DNS-01-aliasdomein",
     "DNS-01 challenge module": "DNS-01 uitdagingsmodule",
     "DNS-01 module is mandatory": "DNS-01-module is verplicht",
     "Domain (Common name)": "Domein (algemene naam)",
@@ -36,6 +38,7 @@
     "Main": "Algemeen",
     "Maintainer email must be specified": "Het e-mailadres van de beheerder moet worden opgegeven",
     "Maintainer email passed to CA": "E-mail beheerder doorgegeven aan CA",
+    "Optional, if the DNS provider of your domain is not supported: create a CNAME there from _acme-challenge.your-domain to _acme-challenge.alias-domain and enter the alias domain here.": "Optioneel, als de DNS-provider van uw domein niet wordt ondersteund: maak daar een CNAME van _acme-challenge.uw-domein naar _acme-challenge.aliasdomein en vul hier het aliasdomein in.",
     "Own challenge server, stop conflicting adapters": "Eigen uitdagingsserver, conflicterende adapters stoppen",
     "Served by another adapter or reverse proxy": "Geserveerd door een andere adapter of reverse proxy",
     "Status": "Status",

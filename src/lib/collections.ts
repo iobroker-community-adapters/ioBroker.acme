@@ -1,6 +1,6 @@
 /**
- * What a run leaves behind for the Status tab of the instance settings, and
- * which stored collections a run may delete.
+ * What a run leaves behind for the Status tab of the instance settings, which
+ * collections it can order at all and which stored ones it may delete.
  */
 
 /** State, relative to the instance, that holds the {@link RunReport} of the last run as JSON. */
@@ -25,6 +25,24 @@ export interface RunReport {
     error: string | null;
     /** Outcome per configured collection, keyed by collection ID. Empty if `error` is set. */
     collections: Record<string, CollectionRunResult>;
+}
+
+/**
+ * Why no certificate can be ordered for these domains with the challenges that
+ * are set up. Checked before an order is placed: the CA would refuse it anyway,
+ * but only after other adapters were stopped and with an error that does not
+ * name the setting to change.
+ *
+ * @param domains all domains of the collection
+ * @param challengeTypes challenge types that are ready to use, e.g. `['http-01']`
+ * @returns the reason, or null if nothing speaks against the order
+ */
+export function orderProblem(domains: string[], challengeTypes: string[]): string | null {
+    const wildcards = domains.filter(domain => domain.startsWith('*.'));
+    if (wildcards.length && !challengeTypes.includes('dns-01')) {
+        return `Wildcard domains can only be validated with a DNS-01 challenge, which is not set up: ${wildcards.join(', ')}`;
+    }
+    return null;
 }
 
 /**

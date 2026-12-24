@@ -24,10 +24,31 @@
  * Greenlock calls dnsAuthorization -- so no hashing happens here.
  */
 Object.defineProperty(exports, "__esModule", { value: true });
+exports.normalizeDnsAlias = normalizeDnsAlias;
 exports.pluckZone = pluckZone;
 exports.createRequestHelper = createRequestHelper;
 exports.createChallengeShim = createChallengeShim;
+const promises_1 = require("node:dns/promises");
+const promises_2 = require("node:timers/promises");
 const DNS_PREFIX = '_acme-challenge';
+/**
+ * Bring the configured alias domain into the form the shim needs.
+ *
+ * Users copy it from the CNAME they created, so the challenge prefix, a
+ * wildcard and a trailing dot are accepted and removed.
+ *
+ * @param alias alias domain as entered in the settings
+ * @returns the bare domain, or undefined if none is configured
+ */
+function normalizeDnsAlias(alias) {
+    const domain = (alias || '')
+        .trim()
+        .toLowerCase()
+        .replace(/\.+$/, '')
+        .replace(/^\*\./, '')
+        .replace(/^_acme-challenge\./, '');
+    return domain || undefined;
+}
 /** Matches example.com and foo.example.com, but not fooexample.com. */
 function zoneRegExp(zonename) {
     return new RegExp(`(^|\\.)${zonename.replace(/\./g, '\\.')}$`);
@@ -94,9 +115,16 @@ function createRequestHelper(doFetch = fetch) {
  * @param options.log sink for progress messages
  * @param options.propagationDelay overrides the delay the plugin reports
  * @param options.request overrides the HTTP helper handed to the plugin
+ * @param options.warn sink for problems the user has to fix
+ * @param options.delay waits the given time in ms; the adapter passes its own, which ends on unload
+ * @param options.dnsAlias domain that receives the dns-01 records instead of the validated one, see normalizeDnsAlias()
+ * @param options.resolveCname CNAME lookup, overridable for testing
  */
 function createChallengeShim(plugin, options = {}) {
     const log = options.log || (() => { });
+    const warn = options.warn || log;
+    const delay = options.delay || promises_2.setTimeout;
+    const lookupCname = options.resolveCname || promises_1.resolveCname;
     // acme-client offers nowhere to keep state between create and remove, so we
     // hold on to the exact object handed to set() and give that same object
     // back to remove(). Plugins mutate it -- cloudflare sets challenge.removed
@@ -128,9 +156,46 @@ function createChallengeShim(plugin, options = {}) {
         }
         return zonesPromise;
     }
+    /**
+     * With an alias the CA only finds the record if the validated domain has a
+     * CNAME to it, which the user has to create once. A missing one otherwise
+     * shows up as "No TXT records found" for a name nobody wrote to. Only a
+     * warning, because the resolver of this host may see another DNS than the CA.
+     *
+     * @param host challenge name of the validated domain
+     * @param target challenge name of the alias domain
+     */
+    async function checkAlias(host, target) {
+        const normalize = (name) => name.toLowerCase().replace(/\.$/, '');
+        const seen = [normalize(host)];
+        if (seen[0] === target) {
+            // The alias domain itself is part of the certificate
+            return;
+        }
+        for (;;) {
+            let next;
+            try {
+                next = (await lookupCname(seen[seen.length - 1]))[0];
+            }
+            catch {
+                // No CNAME, or the lookup failed: both end the chain here
+            }
+            if (!next || seen.includes(normalize(next))) {
+                break;
+            }
+            seen.push(normalize(next));
+            if (seen[seen.length - 1] === target) {
+                return;
+            }
+        }
+        const found = seen.length > 1 ? `it points to ${seen.slice(1).join(' -> ')}` : 'no CNAME was found';
+        warn(`${host} must be a CNAME to ${target} to use the DNS alias, but ${found}`);
+    }
     async function buildChallenge(authz, challenge, keyAuthorization) {
         // Wildcard identifiers arrive from the CA as the base domain plus a flag.
-        const hostname = authz.identifier.value;
+        // With an alias, the plugins only ever get to see the alias domain: some
+        // derive the record from dnsHost, others (duckdns) from identifier.value.
+        const hostname = (challenge.type === 'dns-01' && options.dnsAlias) || authz.identifier.value;
         const wildcard = !!authz.wildcard;
         const ch = {
             type: challenge.type,
@@ -176,6 +241,9 @@ function createChallengeShim(plugin, options = {}) {
             await ensureInit();
             const ch = await buildChallenge(authz, challenge, keyAuthorization);
             pending.set(keyOf(authz, challenge), ch);
+            if (options.dnsAlias && ch.dnsHost) {
+                await checkAlias(`${DNS_PREFIX}.${authz.identifier.value}`, ch.dnsHost);
+            }
             log(`${challenge.type}: set ${ch.dnsHost || ch.altname}${ch.dnsZone ? ` (zone ${ch.dnsZone})` : ''}`);
             try {
                 await plugin.set({ challenge: ch });
@@ -193,10 +261,10 @@ function createChallengeShim(plugin, options = {}) {
             // acme-client verifies the challenge immediately after this callback
             // returns, so the propagation wait has to happen here. Plugins that
             // poll their own nameservers report 0 and are not delayed.
-            const delay = this.propagationDelay;
-            if (delay > 0) {
-                log(`${challenge.type}: waiting ${Math.round(delay / 1000)}s for propagation`);
-                await new Promise(resolve => setTimeout(resolve, delay));
+            const waitMs = this.propagationDelay;
+            if (waitMs > 0) {
+                log(`${challenge.type}: waiting ${Math.round(waitMs / 1000)}s for propagation`);
+                await delay(waitMs);
             }
         },
         async challengeRemoveFn(authz, challenge, keyAuthorization) {

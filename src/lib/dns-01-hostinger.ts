@@ -30,6 +30,8 @@
  * nothing is left.
  */
 
+import { setTimeout as defaultDelay } from 'node:timers/promises';
+
 import { relativeName, zoneCandidates } from './dns-01-hetzner';
 
 const DEFAULT_BASE_URL = 'https://developers.hostinger.com';
@@ -42,6 +44,8 @@ export interface Hostinger01Options {
     ttl?: number;
     baseUrl?: string;
     fetch?: typeof fetch;
+    /** Waits the given time in ms; the adapter passes its own, which ends on unload */
+    delay?: (ms: number) => Promise<unknown>;
 }
 
 interface HostingerRecordSet {
@@ -82,6 +86,7 @@ class Hostinger01Challenge {
     private readonly ttl: number;
     private readonly log: (message: string) => void;
     private readonly doFetch: typeof fetch;
+    private readonly delay: (ms: number) => Promise<unknown>;
     private readonly zoneByHost = new Map<string, string>();
     /** Zones whose PUT for this host failed with 404. */
     private readonly rejectedByHost = new Map<string, Set<string>>();
@@ -95,6 +100,7 @@ class Hostinger01Challenge {
         this.ttl = options.ttl || DEFAULT_TTL;
         this.log = options.log || ((): void => {});
         this.doFetch = options.fetch || fetch;
+        this.delay = options.delay || defaultDelay;
     }
 
     private async request<T>(method: string, path: string, body?: unknown, retried = false): Promise<T | null> {
@@ -118,7 +124,7 @@ class Hostinger01Challenge {
             const parsed = header ? Number(header) : NaN;
             const after = Number.isFinite(parsed) && parsed >= 0 ? parsed : 1;
             this.log(`rate limited, retrying in ${after}s`);
-            await new Promise(resolve => setTimeout(resolve, after * 1000));
+            await this.delay(after * 1000);
             return this.request<T>(method, path, body, true);
         }
 

@@ -107,6 +107,19 @@
                     "validatorErrorText": "Listen address is mandatory",
                     "validatorNoSaveOnError": true
                 },
+                "_wildcardChallengesHint": {
+                    "newLine": true,
+                    "type": "infoBox",
+                    "boxType": "warning",
+                    "closeable": false,
+                    "text": "A collection contains a wildcard domain (*.example.com). Wildcard domains can only be validated with a DNS-01 challenge. Please activate DNS-01 challenges.",
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12,
+                    "hidden": "!data.http01Active || data.dns01Active || !(data.collections || []).find(c => ((c.commonName || '') + ',' + (c.altNames || '')).includes('*.'))"
+                },
                 "dns01Active": {
                     "newLine": true,
                     "type": "checkbox",
@@ -221,6 +234,18 @@
                     "lg": 12,
                     "xl": 12,
                     "hidden": "data.dns01Module != 'acme-dns-01-route53'"
+                },
+                "dns01Alias": {
+                    "newLine": true,
+                    "type": "text",
+                    "label": "DNS-01 alias domain",
+                    "help": "Optional, if the DNS provider of your domain is not supported: create a CNAME there from _acme-challenge.your-domain to _acme-challenge.alias-domain and enter the alias domain here.",
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 6,
+                    "lg": 4,
+                    "xl": 4,
+                    "hidden": "!data.dns01Active"
                 },
                 "dns01ObaseUrl": {
                     "newLine": true,
@@ -371,6 +396,19 @@
             "type": "panel",
             "label": "Collections",
             "items": {
+                "_wildcardCollectionsHint": {
+                    "newLine": true,
+                    "type": "infoBox",
+                    "boxType": "warning",
+                    "closeable": false,
+                    "text": "A collection contains a wildcard domain (*.example.com). Wildcard domains can only be validated with a DNS-01 challenge. Please activate DNS-01 challenges.",
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 8,
+                    "hidden": "!data.http01Active || data.dns01Active || !(data.collections || []).find(c => ((c.commonName || '') + ',' + (c.altNames || '')).includes('*.'))"
+                },
                 "collections": {
                     "type": "table",
                     "help": "ID is internal identifier used to reference a collection and must be alphanumeric only.<br/>Common and Alt names are passed to CA.",
