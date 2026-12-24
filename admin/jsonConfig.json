@@ -316,8 +316,8 @@
                     "xs": 12,
                     "sm": 12,
                     "md": 6,
-                    "lg": 8,
-                    "xl": 8,
+                    "lg": 6,
+                    "xl": 6,
                     "hidden": "!data.dns01Active || data.dns01Module != 'acme-dns-01-hostinger'"
                 },
                 "dns01Ousername": {
