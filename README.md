@@ -15,6 +15,8 @@
 
 This adapter generates certificates using ACME challenges.
 
+Node.js requirements: 22.22.2+ on 22.x, 24.15.0+ on 24.x, or 26 and later (required by the bundled Cloudflare provider).
+
 ## Usage
 
 The adapter starts periodically (default at midnight) and after configuration updates to generate any required certificates (new or soon to expire).
