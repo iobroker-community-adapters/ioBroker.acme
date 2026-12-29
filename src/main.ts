@@ -21,6 +21,7 @@ import {
     type PublishedChallenges,
 } from './lib/http-01-challenge-publisher';
 import { createChallengeShim, normalizeDnsAlias, type ChallengeShim } from './lib/greenlock-challenge-shim';
+import { AcmeDns } from './lib/dns-01-acmedns';
 import { create as createIonosChallenge } from './lib/dns-01-ionos';
 import { create as createHetznerChallenge } from './lib/dns-01-hetzner';
 import { create as createDynuChallenge } from './lib/dns-01-dynu';
@@ -78,7 +79,8 @@ interface ChallengeHandler {
 class AcmeAdapter extends utils.Adapter {
     declare config: AcmeAdapterConfig;
     private account: AcmeAccount;
-    private readonly challenges: Record<string, ChallengeHandler>;
+    private readonly challenges: Record<string, ChallengeHandler | AcmeDns>;
+    private acmeDns?: AcmeDns;
     private readonly toShutdown: ChallengeHandler[];
     private donePortCheck: boolean;
     private certManager: CertificateManager | undefined;
@@ -147,7 +149,14 @@ class AcmeAdapter extends utils.Adapter {
     async onReady(): Promise<void> {
         // Redact sensitive fields before logging
         const safeConfig = { ...this.config };
-        const sensitiveKeys = ['dns01OapiKey', 'dns01OapiPassword', 'dns01Okey', 'dns01Osecret', 'dns01Otoken'];
+        const sensitiveKeys = [
+            'acmeDnsCredentials',
+            'dns01OapiKey',
+            'dns01OapiPassword',
+            'dns01Okey',
+            'dns01Osecret',
+            'dns01Otoken',
+        ];
         for (const key of sensitiveKeys) {
             if ((safeConfig as Record<string, unknown>)[key]) {
                 (safeConfig as Record<string, unknown>)[key] = '***REDACTED***';
@@ -268,12 +277,47 @@ class AcmeAdapter extends utils.Adapter {
         if (this.config.http01Active) {
             const mode = this.config.http01Mode || 'auto';
             this.log.debug(`Init http-01 challenge (delivery: ${mode})`);
-            this.challenges['http-01'] = await this.initHttp01Challenge(mode);
-            this.toShutdown.push(this.challenges['http-01']);
+            const http = await this.initHttp01Challenge(mode);
+            this.challenges['http-01'] = http;
+            this.toShutdown.push(http);
         }
 
         if (this.config.dns01Active) {
             this.log.debug('Init dns-01 challenge');
+
+            if (this.config.dns01Module === 'acme-dns-01-acmedns') {
+                this.acmeDns = new AcmeDns({
+                    baseUrl: this.config.acmeDnsBaseUrl,
+                    credentials: this.config.acmeDnsCredentials,
+                    load: async id => {
+                        const obj = await this.getObjectAsync(`acmeDns.${id}`);
+                        if (!obj) {
+                            return undefined;
+                        }
+                        if (!obj.native.encrypted) {
+                            throw new Error(`Missing saved acme-dns credentials for ${id}`);
+                        }
+                        return this.decrypt(obj.native.encrypted);
+                    },
+                    save: async (id, value, target) => {
+                        // Do not rewrite system.adapter.* and trigger an instance restart.
+                        await this.setObjectAsync(`acmeDns.${id}`, {
+                            type: 'state',
+                            common: {
+                                name: `Registered acme-dns CNAME target for ${id}`,
+                                type: 'string',
+                                role: 'text',
+                                read: true,
+                                write: false,
+                            },
+                            native: { encrypted: this.encrypt(value) },
+                        });
+                        await this.setStateAsync(`acmeDns.${id}`, target, true);
+                    },
+                });
+                this.challenges['dns-01'] = this.acmeDns;
+                return;
+            }
 
             // TODO: Is there a better way?
             // Just add all the DNS-01 options blindly for all the modules and see what sticks ;)
@@ -537,13 +581,18 @@ class AcmeAdapter extends utils.Adapter {
         // ACME.js sent a packageAgent; keep identifying ourselves to the CA.
         acme.axios.defaults.headers.common['User-Agent'] = `${pkg.name}/${pkg.version}`;
 
-        const dnsAlias = normalizeDnsAlias(this.config.dns01Alias);
+        const dnsAlias = this.acmeDns ? undefined : normalizeDnsAlias(this.config.dns01Alias);
         if (dnsAlias && this.challenges['dns-01']) {
             this.log.debug(`dns-01: records are created for the alias domain ${dnsAlias}`);
         }
 
         // Wrap every challenge handler so acme-client can drive it.
         for (const [type, handler] of Object.entries(this.challenges)) {
+            if (handler === this.acmeDns) {
+                // acme-client follows the CNAME to the exact registered name.
+                this.shims[type] = createChallengeShim(handler);
+                continue;
+            }
             this.shims[type] = createChallengeShim(handler, {
                 log: message => this.log.debug(`${type}: ${message}`),
                 warn: message => this.log.warn(`${type}: ${message}`),
@@ -811,6 +860,8 @@ class AcmeAdapter extends utils.Adapter {
                 this.log.error(`Collection ${collection.id}: ${problem}`);
                 return { result: 'failed', error: problem };
             }
+
+            await this.acmeDns?.prepare(collection.id, domains);
 
             // stopAdaptersOnSamePort can be called many times as has its own checks to prevent unnecessary action.
             await this.stopAdaptersOnSamePort();

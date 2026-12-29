@@ -1,4 +1,7 @@
 {
+    "acme-dns server URL": "URL сервера acme-dns",
+    "acme-dns credentials by collection ID (JSON)": "Облікові дані acme-dns за ID колекції (JSON)",
+    "Leave credentials empty for automatic registration. Set the CNAME shown in the Status tab, then run again.": "Для автоматичної реєстрації залиште поле облікових даних порожнім. Налаштуйте CNAME, указаний на вкладці стану, і запустіть адаптер знову.",
     "A collection contains a wildcard domain (*.example.com). Wildcard domains can only be validated with a DNS-01 challenge. Please activate DNS-01 challenges.": "Колекція містить домен із символом підстановки (*.example.com). Такі домени можна підтвердити лише за допомогою завдання DNS-01. Увімкніть завдання DNS-01.",
     "Activate DNS-01 challenge verification.": "Активуйте перевірку виклику DNS-01.",
     "Activate HTTP-01 challenge verification.": "Активуйте перевірку виклику HTTP-01.",

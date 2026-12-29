@@ -1,4 +1,7 @@
 {
+    "acme-dns server URL": "acme-dns 服务器 URL",
+    "acme-dns credentials by collection ID (JSON)": "按集合 ID 填写 acme-dns 凭据 (JSON)",
+    "Leave credentials empty for automatic registration. Set the CNAME shown in the Status tab, then run again.": "将凭据留空以自动注册。设置“状态”选项卡中显示的 CNAME，然后再次运行适配器。",
     "A collection contains a wildcard domain (*.example.com). Wildcard domains can only be validated with a DNS-01 challenge. Please activate DNS-01 challenges.": "某个集合包含通配符域名 (*.example.com)。通配符域名只能通过 DNS-01 挑战进行验证。请启用 DNS-01 挑战。",
     "Activate DNS-01 challenge verification.": "激活 DNS-01 质询验证。",
     "Activate HTTP-01 challenge verification.": "激活 HTTP-01 质询验证。",
