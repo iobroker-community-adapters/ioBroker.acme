@@ -25,7 +25,7 @@ import { create as createIonosChallenge } from './lib/dns-01-ionos';
 import { create as createHetznerChallenge } from './lib/dns-01-hetzner';
 import { create as createDynuChallenge } from './lib/dns-01-dynu';
 import { create as createHostingerChallenge } from './lib/dns-01-hostinger';
-import { accountMatchesDirectory } from './lib/acme-account';
+import { accountMatchesDirectory, readAccount, type AcmeAccount } from './lib/acme-account';
 import {
     collectionsToPurge,
     orderProblem,
@@ -50,22 +50,6 @@ import type { AcmeAdapterConfig } from './types';
 const accountObjectId = 'account';
 // Renew 7 days before expiry
 const renewWindow = 60 * 60 * 24 * 7 * 1000;
-
-/**
- * What we persist between runs.
- *
- * `key` is the account private key in PEM. ACME.js stored a JWK plus its own
- * account object; that format cannot be handed to acme-client, so a saved
- * account in the old shape is discarded and re-registered once (see initAcme).
- */
-interface AcmeAccount {
-    /** Account URL at the CA, e.g. https://.../acme/acct/12345 */
-    url: string | null;
-    /** Account private key, PEM encoded */
-    key: string | null;
-    /** The email this account was registered with, so a change can be detected */
-    email: string | null;
-}
 
 interface ChallengeHandler {
     init: (opts: Record<string, unknown>) => Promise<null>;
@@ -554,9 +538,9 @@ class AcmeAdapter extends utils.Adapter {
 
         // Try and load a saved account
         const accountObject = await this.getObjectAsync(accountObjectId);
-        const saved = accountObject?.native as Partial<AcmeAccount> & { full?: unknown };
-        if (saved) {
-            if (saved.full !== undefined || typeof saved.key !== 'string') {
+        const saved = readAccount(accountObject?.native);
+        if (accountObject) {
+            if (!saved) {
                 // Pre-migration account: ACME.js kept a JWK plus its own account
                 // object, neither of which acme-client can use. Registering a
                 // fresh account is cheap and happens once per installation.
@@ -569,16 +553,13 @@ class AcmeAdapter extends utils.Adapter {
                     `Saved ACME account was not registered at ${new URL(directoryUrl).host} - registering a new one.`,
                 );
             } else {
-                this.account = {
-                    url: saved.url ?? null,
-                    key: saved.key,
-                    email: saved.email ?? null,
-                };
+                this.account = saved;
                 this.log.debug(`Loaded existing ACME account: ${this.account.url}`);
             }
         }
 
-        if (!this.account.key) {
+        const savedKey = this.account.key;
+        if (!savedKey) {
             this.log.info('Registering new ACME account...');
             const accountKey = await acme.crypto.createPrivateKey();
             this.account.key = accountKey.toString();
@@ -594,16 +575,20 @@ class AcmeAdapter extends utils.Adapter {
             });
             this.account.url = this.acme.getAccountUrl();
             this.log.debug(`Created account: ${this.account.url}`);
-
-            await this.extendObjectAsync(accountObjectId, {
-                native: this.account,
-            });
         } else {
             this.acme = new acme.Client({
                 directoryUrl,
-                accountKey: this.account.key,
+                accountKey: savedKey,
                 accountUrl: this.account.url ?? undefined,
             });
+        }
+
+        // extendObjectAsync merges native, so it leaves the old ACME.js "full"
+        // behind. Also clean up accounts already migrated by an earlier 5.x run.
+        if (accountObject?.type === 'meta' && 'full' in accountObject.native) {
+            await this.setObjectAsync(accountObjectId, { ...accountObject, native: this.account });
+        } else if (!savedKey) {
+            await this.extendObjectAsync(accountObjectId, { native: this.account });
         }
     }
 

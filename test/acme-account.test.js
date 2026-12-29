@@ -9,7 +9,7 @@
 
 const { expect } = require('chai');
 const { directory } = require('acme-client');
-const { accountMatchesDirectory } = require('../build/lib/acme-account');
+const { accountMatchesDirectory, readAccount } = require('../build/lib/acme-account');
 
 const { staging, production } = directory.letsencrypt;
 const stagingAccount = 'https://acme-staging-v02.api.letsencrypt.org/acme/acct/12345';
@@ -33,5 +33,24 @@ describe('accountMatchesDirectory', () => {
         for (const url of [null, undefined, '', 'acct/12345']) {
             expect(accountMatchesDirectory(url, production)).to.equal(false);
         }
+    });
+});
+
+describe('ACME.js migration', () => {
+    const legacy = { full: { contact: ['mailto:old@example.org'] }, key: { kty: 'EC' } };
+    const current = { url: productionAccount, key: 'PEM key', email: 'new@example.org' };
+
+    it('does not reuse a JWK or an empty account', () => {
+        for (const saved of [legacy, {}, undefined, { key: '' }]) {
+            expect(readAccount(saved)).to.equal(null);
+        }
+    });
+
+    it('recognises the account merged by earlier 5.x runs and drops the stale fields', () => {
+        const merged = { ...legacy, ...current };
+        const saved = readAccount(merged);
+        expect(saved).to.deep.equal(current);
+        expect(readAccount(saved)).to.deep.equal(current);
+        expect(accountMatchesDirectory(saved.url, staging)).to.equal(false);
     });
 });

@@ -1,4 +1,36 @@
 /**
+ * What we persist between runs.
+ *
+ * `key` is the account private key in PEM. ACME.js stored a JWK plus its own
+ * account object; that format cannot be handed to acme-client, so a saved
+ * account in the old shape is discarded and re-registered once (see initAcme).
+ */
+export interface AcmeAccount {
+    /** Account URL at the CA, e.g. https://.../acme/acct/12345 */
+    url: string | null;
+    /** Account private key, PEM encoded */
+    key: string | null;
+    /** The email this account was registered with, so a change can be detected */
+    email: string | null;
+}
+
+/**
+ * Older 5.x releases merged the new account into the ACME.js object.
+ * A PEM key distinguishes a migrated account from the old JWK, even
+ * when both objects still contain the legacy "full" property.
+ */
+export function readAccount(native?: Record<string, unknown> | null): AcmeAccount | null {
+    if (typeof native?.key !== 'string' || !native.key) {
+        return null;
+    }
+    return {
+        key: native.key,
+        url: typeof native.url === 'string' ? native.url : null,
+        email: typeof native.email === 'string' ? native.email : null,
+    };
+}
+
+/**
  * Whether a saved ACME account was registered at the CA server that is used now.
  *
  * Staging and production are separate servers with separate accounts. An account

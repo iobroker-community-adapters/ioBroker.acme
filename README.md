@@ -144,6 +144,7 @@ See [AMCS.js](https://www.npmjs.com/package/acme) for more details.
 ## Changelog
 
 ### **WORK IN PROGRESS**
+- (@lubepi) Reuse the ACME account after migrating from ACME.js instead of registering again on every run
 - (copilot) Adapter requires js-controller >= 7.2.5 now
 - (copilot) Adapter requires admin >= 8.3.5 now
 
