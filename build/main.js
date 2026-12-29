@@ -45,6 +45,7 @@ const utils = __importStar(require("@iobroker/adapter-core"));
 const webserver_1 = require("@iobroker/webserver");
 const acme = __importStar(require("acme-client"));
 const x509_js_1 = __importDefault(require("x509.js"));
+const certificate_domains_1 = require("./lib/certificate-domains");
 const package_json_1 = __importDefault(require("../package.json"));
 const http_01_challenge_server_1 = require("./lib/http-01-challenge-server");
 const http_01_challenge_publisher_1 = require("./lib/http-01-challenge-publisher");
@@ -653,27 +654,6 @@ class AcmeAdapter extends utils.Adapter {
         }
     }
     /**
-     * Compare two arrays for matching content regardless of order.
-     * Correctly handles duplicates by sorting both arrays before comparison.
-     */
-    arraysMatch(arr1, arr2) {
-        if (!Array.isArray(arr1) || !Array.isArray(arr2)) {
-            // How can they be matching arrays if not even arrays?
-            return false;
-        }
-        if (arr1 === arr2) {
-            // Some dummy passed in the same objects so of course they are the same!
-            return true;
-        }
-        if (arr1.length !== arr2.length) {
-            // Cannot be the same if the length doesn't match.
-            return false;
-        }
-        const sorted1 = [...arr1].sort();
-        const sorted2 = [...arr2].sort();
-        return sorted1.every((val, idx) => val === sorted2[idx]);
-    }
-    /**
      * Order a certificate for a configured collection if there is none yet, it
      * is due for renewal or no longer matches the configuration.
      *
@@ -691,17 +671,7 @@ class AcmeAdapter extends utils.Adapter {
             this.log.error(`Collection ${collection.id}: ${error}`);
             return { result: 'failed', error };
         }
-        // Create domains now as will be used to test any existing collection.
-        const domains = collection.commonName
-            .split(',')
-            .map(d => d.trim())
-            .filter(n => n);
-        if (collection.altNames) {
-            domains.push(...collection.altNames
-                .replace(/\s/g, '')
-                .split(',')
-                .filter(n => n));
-        }
+        const domains = (0, certificate_domains_1.certificateDomains)(collection.commonName, collection.altNames || '');
         this.log.debug(`domains: ${JSON.stringify(domains)}`);
         // Get an existing collection & see if it needs renewing
         let create = false;
@@ -720,11 +690,11 @@ class AcmeAdapter extends utils.Adapter {
                     this.log.info(`Collection ${collection.id} expiring soon - will renew`);
                     create = true;
                 }
-                else if (collection.commonName !== crt.subject.commonName) {
+                else if (crt.subject.commonName && domains[0] !== (0, certificate_domains_1.normalizeDomain)(crt.subject.commonName)) {
                     this.log.info(`Collection ${collection.id} common name does not match - will renew`);
                     create = true;
                 }
-                else if (!this.arraysMatch(domains, crt.altNames)) {
+                else if (!(0, certificate_domains_1.sameAltNames)(domains, crt.altNames)) {
                     this.log.info(`Collection ${collection.id} alt names do not match - will renew`);
                     create = true;
                 }
