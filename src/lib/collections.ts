@@ -15,6 +15,8 @@ export interface CollectionRunResult {
      */
     result: 'valid' | 'ordered' | 'failed';
     error?: string;
+    retryable?: boolean;
+    deferred?: boolean;
 }
 
 /** Written to {@link RUN_REPORT_STATE} at the end of every run. */

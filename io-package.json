@@ -163,6 +163,71 @@
       }
     ]
   },
+  "notifications": [
+    {
+      "scope": "acme",
+      "name": {
+        "en": "Certificate renewal",
+        "de": "Zertifikatserneuerung",
+        "es": "Renovación de certificados",
+        "fr": "Renouvellement des certificats",
+        "it": "Rinnovo certificati",
+        "nl": "Certificaatvernieuwing",
+        "pl": "Odnawianie certyfikatów",
+        "pt": "Renovação de certificados",
+        "ru": "Продление сертификатов",
+        "uk": "Оновлення сертифікатів",
+        "zh-cn": "证书续期"
+      },
+      "description": {
+        "en": "ACME certificate checks and orders",
+        "de": "Prüfung und Bestellung von ACME-Zertifikaten",
+        "es": "Comprobación y solicitud de certificados ACME",
+        "fr": "Vérification et commande des certificats ACME",
+        "it": "Verifica e richiesta dei certificati ACME",
+        "nl": "ACME-certificaten controleren en aanvragen",
+        "pl": "Sprawdzanie i zamawianie certyfikatów ACME",
+        "pt": "Verificação e solicitação de certificados ACME",
+        "ru": "Проверка и заказ сертификатов ACME",
+        "uk": "Перевірка й замовлення сертифікатів ACME",
+        "zh-cn": "检查和申请 ACME 证书"
+      },
+      "categories": [
+        {
+          "category": "renewalFailed",
+          "name": {
+            "en": "Certificate renewal failed",
+            "de": "Zertifikatserneuerung fehlgeschlagen",
+            "es": "Error al renovar el certificado",
+            "fr": "Échec du renouvellement",
+            "it": "Rinnovo del certificato non riuscito",
+            "nl": "Certificaatvernieuwing mislukt",
+            "pl": "Nie udało się odnowić certyfikatu",
+            "pt": "Falha na renovação do certificado",
+            "ru": "Не удалось продлить сертификат",
+            "uk": "Не вдалося оновити сертифікат",
+            "zh-cn": "证书续期失败"
+          },
+          "description": {
+            "en": "An ACME certificate could not be checked or issued.",
+            "de": "Ein ACME-Zertifikat konnte nicht geprüft oder ausgestellt werden.",
+            "es": "No se pudo comprobar o emitir un certificado ACME.",
+            "fr": "Impossible de vérifier ou de délivrer un certificat ACME.",
+            "it": "Impossibile verificare o emettere un certificato ACME.",
+            "nl": "Een ACME-certificaat kon niet worden gecontroleerd of uitgegeven.",
+            "pl": "Nie można sprawdzić lub wystawić certyfikatu ACME.",
+            "pt": "Não foi possível verificar ou emitir um certificado ACME.",
+            "ru": "Не удалось проверить или выпустить сертификат ACME.",
+            "uk": "Не вдалося перевірити або видати сертифікат ACME.",
+            "zh-cn": "无法检查或签发 ACME 证书。"
+          },
+          "severity": "notify",
+          "regex": [],
+          "limit": 20
+        }
+      ]
+    }
+  ],
   "native": {
     "maintainerEmail": "",
     "useStaging": true,

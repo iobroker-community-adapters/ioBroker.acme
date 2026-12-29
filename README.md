@@ -32,6 +32,23 @@ Adapters which need certificates to secure their communications (e.g. [web adapt
 
 Storage and use are handled by an interface contained with the [core ioBroker controller](https://www.npmjs.com/package/iobroker.js-controller).
 
+### Monitoring and retries
+
+The following read-only states are available under `acme.<instance>.info` and under `info.collections.<id>`. The instance reports the first error and earliest deadlines across configured collections.
+
+| State | Meaning |
+| --- | --- |
+| `lastSuccess` | Last successful check or issuance (for the instance: all collections succeeded) |
+| `lastError` | Current error text, cleared on success |
+| `renewalFailed` | A check or order failed; use this for automation |
+| `daysUntilExpiry` | Full days remaining, negative after expiry, null without a certificate |
+| `nextRenewal` | Planned renewal time, not necessarily the actual start of the scheduled run |
+| `nextRetry` | Earliest time to retry a failed order |
+
+Times are Unix milliseconds, or zero when unknown or not scheduled. ioBroker receives a notification on the first failure for a collection and again if the certificate expires during the failure. A successful check resets the alert.
+
+Failed ACME orders are retried on the first scheduled run after 1, 2, 4, 8, 16 and then 24 hours. The delay survives restarts; it does not keep the adapter running. Changing the requested names or switching between staging and production resets it. For an immediate retry after fixing a problem, set `info.retryNow` to true and start the instance. Setup errors such as a missing CNAME before an order are rechecked every run.
+
 ### ACME Challenges
 
 Two methods of challenge verification are implemented, and at least one should be enabled on the configuration page.
