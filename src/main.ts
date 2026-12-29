@@ -11,6 +11,8 @@ import x509 from 'x509.js';
 
 import type { AdapterOptions } from '@iobroker/adapter-core';
 
+import pkg from '../package.json';
+
 import {
     collectionHealth,
     deferred,
@@ -21,7 +23,6 @@ import {
     type HealthReport,
 } from './lib/renewal-health';
 import { dueBeforeNextRun, RenewalPlanner, ReplacementClient, type RenewalPlan } from './lib/renewal';
-import pkg from '../package.json';
 import { create as createHttp01ChallengeServer } from './lib/http-01-challenge-server';
 import {
     create as createHttp01ChallengePublisher,
@@ -398,6 +399,29 @@ class AcmeAdapter extends utils.Adapter {
                 }
             }
         }
+    }
+
+    private async planRenewal(id: string, pem: string, issued = false): Promise<RenewalPlan> {
+        this.planner ??= new RenewalPlanner({
+            directory: this.config.useStaging
+                ? acme.directory.letsencrypt.staging
+                : acme.directory.letsencrypt.production,
+            delay: ms => this.delay(ms),
+            log: message => this.log.debug(message),
+        });
+        const plan = await this.planner.plan(
+            pem,
+            this.renewals[id],
+            issued ? this.account.url || undefined : undefined,
+        );
+        this.renewals[id] = plan;
+        this.log.debug(
+            `Collection ${id}: ${plan.ari ? 'ARI' : 'local'} renewal target ${new Date(plan.nextRenewal).toISOString()}`,
+        );
+        if (plan.explanationURL) {
+            this.log.info(`Collection ${id}: CA renewal information: ${plan.explanationURL}`);
+        }
+        return plan;
     }
 
     async initChallenges(): Promise<void> {
@@ -837,29 +861,6 @@ class AcmeAdapter extends utils.Adapter {
             this.stoppedAdapters = null;
             this.donePortCheck = false;
         }
-    }
-
-    private async planRenewal(id: string, pem: string, issued = false): Promise<RenewalPlan> {
-        this.planner ??= new RenewalPlanner({
-            directory: this.config.useStaging
-                ? acme.directory.letsencrypt.staging
-                : acme.directory.letsencrypt.production,
-            delay: ms => this.delay(ms),
-            log: message => this.log.debug(message),
-        });
-        const plan = await this.planner.plan(
-            pem,
-            this.renewals[id],
-            issued ? this.account.url || undefined : undefined,
-        );
-        this.renewals[id] = plan;
-        this.log.debug(
-            `Collection ${id}: ${plan.ari ? 'ARI' : 'local'} renewal target ${new Date(plan.nextRenewal).toISOString()}`,
-        );
-        if (plan.explanationURL) {
-            this.log.info(`Collection ${id}: CA renewal information: ${plan.explanationURL}`);
-        }
-        return plan;
     }
 
     /**

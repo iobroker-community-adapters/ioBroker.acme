@@ -45,9 +45,9 @@ const utils = __importStar(require("@iobroker/adapter-core"));
 const webserver_1 = require("@iobroker/webserver");
 const acme = __importStar(require("acme-client"));
 const x509_js_1 = __importDefault(require("x509.js"));
+const package_json_1 = __importDefault(require("../package.json"));
 const renewal_health_1 = require("./lib/renewal-health");
 const renewal_1 = require("./lib/renewal");
-const package_json_1 = __importDefault(require("../package.json"));
 const http_01_challenge_server_1 = require("./lib/http-01-challenge-server");
 const http_01_challenge_publisher_1 = require("./lib/http-01-challenge-publisher");
 const greenlock_challenge_shim_1 = require("./lib/greenlock-challenge-shim");
@@ -358,6 +358,22 @@ class AcmeAdapter extends utils.Adapter {
                 }
             }
         }
+    }
+    async planRenewal(id, pem, issued = false) {
+        this.planner ??= new renewal_1.RenewalPlanner({
+            directory: this.config.useStaging
+                ? acme.directory.letsencrypt.staging
+                : acme.directory.letsencrypt.production,
+            delay: ms => this.delay(ms),
+            log: message => this.log.debug(message),
+        });
+        const plan = await this.planner.plan(pem, this.renewals[id], issued ? this.account.url || undefined : undefined);
+        this.renewals[id] = plan;
+        this.log.debug(`Collection ${id}: ${plan.ari ? 'ARI' : 'local'} renewal target ${new Date(plan.nextRenewal).toISOString()}`);
+        if (plan.explanationURL) {
+            this.log.info(`Collection ${id}: CA renewal information: ${plan.explanationURL}`);
+        }
+        return plan;
     }
     async initChallenges() {
         if (this.config.http01Active) {
@@ -761,22 +777,6 @@ class AcmeAdapter extends utils.Adapter {
             this.stoppedAdapters = null;
             this.donePortCheck = false;
         }
-    }
-    async planRenewal(id, pem, issued = false) {
-        this.planner ??= new renewal_1.RenewalPlanner({
-            directory: this.config.useStaging
-                ? acme.directory.letsencrypt.staging
-                : acme.directory.letsencrypt.production,
-            delay: ms => this.delay(ms),
-            log: message => this.log.debug(message),
-        });
-        const plan = await this.planner.plan(pem, this.renewals[id], issued ? this.account.url || undefined : undefined);
-        this.renewals[id] = plan;
-        this.log.debug(`Collection ${id}: ${plan.ari ? 'ARI' : 'local'} renewal target ${new Date(plan.nextRenewal).toISOString()}`);
-        if (plan.explanationURL) {
-            this.log.info(`Collection ${id}: CA renewal information: ${plan.explanationURL}`);
-        }
-        return plan;
     }
     /**
      * Compare two arrays for matching content regardless of order.
