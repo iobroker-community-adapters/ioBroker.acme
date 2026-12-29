@@ -145,6 +145,7 @@ See [AMCS.js](https://www.npmjs.com/package/acme) for more details.
 
 ### **WORK IN PROGRESS**
 - (@lubepi) Reuse the ACME account after migration and encrypt its private key with the ioBroker system secret
+- (copilot) Adapter requires node.js >= 22.22.2 now
 - (copilot) Adapter requires js-controller >= 7.2.5 now
 - (copilot) Adapter requires admin >= 8.3.5 now
 
@@ -189,7 +190,7 @@ See [AMCS.js](https://www.npmjs.com/package/acme) for more details.
 MIT License
 
 
-Copyright (c) 2023-2026 iobroker-community-adapters <iobroker-community-adapters@gmx.de>  
+Copyright (c) 2023-2027 iobroker-community-adapters <iobroker-community-adapters@gmx.de>  
 Copyright (c) 2023 Robin Rainton <robin@rainton.com>
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
