@@ -118,12 +118,14 @@ function createRequestHelper(doFetch = fetch) {
  * @param options.warn sink for problems the user has to fix
  * @param options.delay waits the given time in ms; the adapter passes its own, which ends on unload
  * @param options.dnsAlias domain that receives the dns-01 records instead of the validated one, see normalizeDnsAlias()
+ * @param options.verifyDns active DNS verification in place of a fixed delay
  * @param options.resolveCname CNAME lookup, overridable for testing
  */
 function createChallengeShim(plugin, options = {}) {
     const log = options.log || (() => { });
     const warn = options.warn || log;
     const delay = options.delay || promises_2.setTimeout;
+    const verifyDns = plugin.skipChallengeTest ? undefined : options.verifyDns;
     const lookupCname = options.resolveCname || promises_1.resolveCname;
     // acme-client offers nowhere to keep state between create and remove, so we
     // hold on to the exact object handed to set() and give that same object
@@ -235,13 +237,13 @@ function createChallengeShim(plugin, options = {}) {
             return typeof plugin.propagationDelay === 'number' ? plugin.propagationDelay : 0;
         },
         get skipChallengeTest() {
-            return !!plugin.skipChallengeTest;
+            return !!plugin.skipChallengeTest || !!verifyDns;
         },
         async challengeCreateFn(authz, challenge, keyAuthorization) {
             await ensureInit();
             const ch = await buildChallenge(authz, challenge, keyAuthorization);
             pending.set(keyOf(authz, challenge), ch);
-            if (options.dnsAlias && ch.dnsHost) {
+            if (!verifyDns && options.dnsAlias && ch.dnsHost) {
                 await checkAlias(`${DNS_PREFIX}.${authz.identifier.value}`, ch.dnsHost);
             }
             log(`${challenge.type}: set ${ch.dnsHost || ch.altname}${ch.dnsZone ? ` (zone ${ch.dnsZone})` : ''}`);
@@ -257,6 +259,10 @@ function createChallengeShim(plugin, options = {}) {
                     throw new Error(`Zone lookup failed: ${zonesError.message} (${err.message})`);
                 }
                 throw err;
+            }
+            if (ch.dnsHost && verifyDns) {
+                await verifyDns(`${DNS_PREFIX}.${authz.identifier.value}`, ch.dnsHost, keyAuthorization);
+                return;
             }
             // acme-client verifies the challenge immediately after this callback
             // returns, so the propagation wait has to happen here. Plugins that
