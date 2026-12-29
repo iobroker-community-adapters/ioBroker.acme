@@ -134,6 +134,29 @@ function createChallengeShim(plugin, options = {}) {
     let zonesError = null;
     let initPromise = null;
     const keyOf = (authz, challenge) => `${authz.identifier.value}|${challenge.token}`;
+    // acme-client starts all pending authorizations together. Providers like
+    // deSEC read the TXT set, edit it and write the entire set back. Serialize
+    // those updates per record, including cleanup, but not the propagation wait.
+    const writes = new Map();
+    async function updateRecord(ch, action) {
+        if (!ch.dnsHost) {
+            await plugin[action]({ challenge: ch });
+            return;
+        }
+        const name = ch.dnsHost.toLowerCase().replace(/\.$/, '');
+        const previous = writes.get(name) || Promise.resolve();
+        // Reject only the caller that failed, not later updates to this name.
+        const current = previous.catch(() => undefined).then(() => plugin[action]({ challenge: ch }));
+        writes.set(name, current);
+        try {
+            await current;
+        }
+        finally {
+            if (writes.get(name) === current) {
+                writes.delete(name);
+            }
+        }
+    }
     function ensureInit() {
         if (!initPromise) {
             // ACME.js called init({type: '*', request: me.request}) and several
@@ -246,7 +269,7 @@ function createChallengeShim(plugin, options = {}) {
             }
             log(`${challenge.type}: set ${ch.dnsHost || ch.altname}${ch.dnsZone ? ` (zone ${ch.dnsZone})` : ''}`);
             try {
-                await plugin.set({ challenge: ch });
+                await updateRecord(ch, 'set');
             }
             catch (err) {
                 // Without a zone, plugins that rely on dnsZone fail on the
@@ -273,7 +296,7 @@ function createChallengeShim(plugin, options = {}) {
             const ch = pending.get(k) || (await buildChallenge(authz, challenge, keyAuthorization));
             pending.delete(k);
             log(`${challenge.type}: remove ${ch.dnsHost || ch.altname}`);
-            await plugin.remove({ challenge: ch });
+            await updateRecord(ch, 'remove');
         },
     };
 }

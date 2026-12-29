@@ -806,7 +806,11 @@ class AcmeAdapter extends utils.Adapter {
         }
 
         if (create) {
-            const problem = orderProblem(domains, Object.keys(this.challenges));
+            const duckDns =
+                this.challenges['dns-01'] && this.config.dns01Module === 'acme-dns-01-duckdns'
+                    ? { alias: normalizeDnsAlias(this.config.dns01Alias) }
+                    : undefined;
+            const problem = orderProblem(domains, Object.keys(this.challenges), duckDns);
             if (problem) {
                 this.log.error(`Collection ${collection.id}: ${problem}`);
                 return { result: 'failed', error: problem };

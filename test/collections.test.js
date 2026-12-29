@@ -81,3 +81,24 @@ describe('orderProblem', () => {
         expect(orderProblem(['example.com', 'www.example.com'], ['http-01'])).to.equal(null);
     });
 });
+
+describe('DuckDNS limits', () => {
+    const alias = { alias: 'myalias.duckdns.org' };
+
+    it('checks collisions but allows distinct DuckDNS names without an alias', () => {
+        expect(orderProblem(['a.duckdns.org', '*.a.duckdns.org'], ['dns-01'], {})).to.contain('DuckDNS');
+        expect(orderProblem(['a.duckdns.org', 'b.duckdns.org'], ['dns-01'], {})).to.equal(null);
+    });
+
+    it('rejects a second authorization sharing the same single-value alias', () => {
+        for (const other of ['*.example.com', 'other.example.org']) {
+            expect(orderProblem(['example.com', other], ['http-01', 'dns-01'], alias)).to.contain('DuckDNS');
+        }
+    });
+
+    it('allows one wildcard, duplicate names and providers supporting multiple values', () => {
+        expect(orderProblem(['*.example.org'], ['dns-01'], alias)).to.equal(null);
+        expect(orderProblem(['example.org', 'Example.org'], ['dns-01'], alias)).to.equal(null);
+        expect(orderProblem(['example.org', '*.example.org'], ['dns-01'])).to.equal(null);
+    });
+});
