@@ -45,6 +45,7 @@ const utils = __importStar(require("@iobroker/adapter-core"));
 const webserver_1 = require("@iobroker/webserver");
 const acme = __importStar(require("acme-client"));
 const x509_js_1 = __importDefault(require("x509.js"));
+const renewal_1 = require("./lib/renewal");
 const package_json_1 = __importDefault(require("../package.json"));
 const http_01_challenge_server_1 = require("./lib/http-01-challenge-server");
 const http_01_challenge_publisher_1 = require("./lib/http-01-challenge-publisher");
@@ -67,8 +68,6 @@ const localDns01Modules = {
     'acme-dns-01-hostinger': dns_01_hostinger_1.create,
 };
 const accountObjectId = 'account';
-// Renew 7 days before expiry
-const renewWindow = 60 * 60 * 24 * 7 * 1000;
 class AcmeAdapter extends utils.Adapter {
     account;
     challenges;
@@ -76,6 +75,8 @@ class AcmeAdapter extends utils.Adapter {
     donePortCheck;
     certManager;
     acme = null;
+    renewals = Object.create(null);
+    planner;
     /** Greenlock plugins wrapped for acme-client, keyed by challenge type. */
     shims = {};
     stoppedAdapters;
@@ -144,6 +145,21 @@ class AcmeAdapter extends utils.Adapter {
         }
         this.log.debug(`config: ${JSON.stringify(safeConfig)}`);
         this.certManager = new webserver_1.CertificateManager({ adapter: this });
+        // Keep ARI Retry-After deadlines across scheduled runs and transient setup errors.
+        try {
+            const previous = await this.getStateAsync(collections_1.RUN_REPORT_STATE);
+            if (typeof previous?.val === 'string') {
+                const plans = JSON.parse(previous.val)?.renewals;
+                for (const { id } of this.config.collections || []) {
+                    if (plans?.[id]?.id) {
+                        this.renewals[id] = plans[id];
+                    }
+                }
+            }
+        }
+        catch {
+            this.log.debug('No previous renewal information available');
+        }
         // Shown in the Status tab of the instance settings
         const report = { ts: 0, error: null, collections: {} };
         if (!this.config?.collections?.length) {
@@ -243,7 +259,7 @@ class AcmeAdapter extends utils.Adapter {
         report.ts = Date.now();
         try {
             await this.createInfoState(collections_1.RUN_REPORT_STATE, 'Result of the last run');
-            await this.setStateAsync(collections_1.RUN_REPORT_STATE, JSON.stringify(report), true);
+            await this.setStateAsync(collections_1.RUN_REPORT_STATE, JSON.stringify({ ...report, renewals: this.renewals }), true);
         }
         catch (err) {
             this.log.warn(`Failed to save the result of this run: ${AcmeAdapter.getErrorMessage(err)}`);
@@ -652,6 +668,22 @@ class AcmeAdapter extends utils.Adapter {
             this.donePortCheck = false;
         }
     }
+    async planRenewal(id, pem, issued = false) {
+        this.planner ??= new renewal_1.RenewalPlanner({
+            directory: this.config.useStaging
+                ? acme.directory.letsencrypt.staging
+                : acme.directory.letsencrypt.production,
+            delay: ms => this.delay(ms),
+            log: message => this.log.debug(message),
+        });
+        const plan = await this.planner.plan(pem, this.renewals[id], issued ? this.account.url || undefined : undefined);
+        this.renewals[id] = plan;
+        this.log.debug(`Collection ${id}: ${plan.ari ? 'ARI' : 'local'} renewal target ${new Date(plan.nextRenewal).toISOString()}`);
+        if (plan.explanationURL) {
+            this.log.info(`Collection ${id}: CA renewal information: ${plan.explanationURL}`);
+        }
+        return plan;
+    }
     /**
      * Compare two arrays for matching content regardless of order.
      * Correctly handles duplicates by sorting both arrays before comparison.
@@ -705,6 +737,7 @@ class AcmeAdapter extends utils.Adapter {
         this.log.debug(`domains: ${JSON.stringify(domains)}`);
         // Get an existing collection & see if it needs renewing
         let create = false;
+        let replaces;
         const existingCollection = (await this.certManager?.getCollection(collection.id));
         if (!existingCollection) {
             this.log.info(`Collection ${collection.id} does not exist - will create`);
@@ -716,8 +749,8 @@ class AcmeAdapter extends utils.Adapter {
                 // Decode certificate to check not due for renewal and parts match what is configured.
                 const crt = x509_js_1.default.parseCert(existingCollection.cert.toString());
                 this.log.debug(`Existing cert: ${JSON.stringify(crt)}`);
-                if (Date.now() > Date.parse(crt.notAfter) - renewWindow) {
-                    this.log.info(`Collection ${collection.id} expiring soon - will renew`);
+                if (Date.now() >= Date.parse(crt.notAfter)) {
+                    this.log.info(`Collection ${collection.id} expired - will renew`);
                     create = true;
                 }
                 else if (collection.commonName !== crt.subject.commonName) {
@@ -733,7 +766,11 @@ class AcmeAdapter extends utils.Adapter {
                     create = true;
                 }
                 else {
-                    this.log.debug(`Collection ${collection.id} certificate already looks good`);
+                    const plan = await this.planRenewal(collection.id, existingCollection.cert.toString());
+                    create = (0, renewal_1.dueBeforeNextRun)(plan.nextRenewal, this.common?.schedule);
+                    if (create && plan.ari && plan.account === this.account.url) {
+                        replaces = plan.id;
+                    }
                 }
             }
             catch (err) {
@@ -768,7 +805,15 @@ class AcmeAdapter extends utils.Adapter {
             }
             let certPem;
             try {
-                certPem = await this.acme.auto({
+                // Keep replacement metadata scoped to this order and CA account.
+                const client = replaces && this.account.key && this.account.url
+                    ? new renewal_1.ReplacementClient({
+                        directoryUrl: this.renewals[collection.id].directory,
+                        accountKey: this.account.key,
+                        accountUrl: this.account.url,
+                    }, replaces)
+                    : this.acme;
+                certPem = await client.auto({
                     csr,
                     email: this.config.maintainerEmail,
                     termsOfServiceAgreed: true,
@@ -827,6 +872,13 @@ class AcmeAdapter extends utils.Adapter {
             this.log.debug(`${collection.id} is ${JSON.stringify(collectionToSet)}`);
             // Save it
             await this.certManager?.setCollection(collection.id, collectionToSet);
+            delete this.renewals[collection.id];
+            try {
+                await this.planRenewal(collection.id, collectionToSet.cert.toString(), true);
+            }
+            catch (err) {
+                this.log.warn(`Could not plan next renewal: ${AcmeAdapter.getErrorMessage(err)}`);
+            }
             this.log.info(`Collection ${collection.id} order success`);
             return { result: 'ordered' };
         }

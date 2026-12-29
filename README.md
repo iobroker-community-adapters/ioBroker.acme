@@ -17,7 +17,11 @@ This adapter generates certificates using ACME challenges.
 
 ## Usage
 
-The adapter starts periodically (default at midnight) and after configuration updates to generate any required certificates (new or soon to expire).
+The adapter starts periodically (every six hours for new instances) and after configuration updates to generate any required certificates (new or soon to expire).
+
+The adapter checks [ACME Renewal Information (ARI)](https://www.rfc-editor.org/rfc/rfc9773.html) after issuance and on scheduled runs when the CA's Retry-After interval has elapsed. The selected time within the CA window and the next check are stored in `info.lastRun.renewals` as Unix timestamps in milliseconds. If a target falls before the next scheduled run, the current run handles it. Existing instances keep their schedule; for timely ARI updates, use `0 */6 * * *` or a more frequent schedule.
+
+Without usable ARI, renewal starts with one third of the actual certificate lifetime remaining (half for certificates lasting less than ten days). The seven-day warning in the Status tab is an expiry warning, not the renewal threshold.
 
 Currently, orders are processed with the Let's Encrypt certificate authority and thus are free of charge.
 
@@ -84,7 +88,7 @@ Example scenarios:
     5. Run ACME manually only when required port access is available. **Not recommended**, but should work:
 
         - Disable (stop) the ACME adapter after installation.
-        - Shortly before certificate order or renewal is required (renewal will occur up to 7 days before expiry) manually perform the following steps:
+        - Shortly before certificate order or renewal is required (see the renewal schedule above) manually perform the following steps:
             - Set up any firewall/port forwarding/other maintenance required to allow ACME to run on the configured port and for that port to be accessible from the public internet.
             - Start ACME manually from the IoB Admin Instances page.
             - Wait for ACME to complete any certificate orders.

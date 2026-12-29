@@ -20,7 +20,7 @@ import { I18n } from '@iobroker/gui-components';
 import { ConfigGeneric, type ConfigGenericProps, type ConfigGenericState } from '@iobroker/json-config';
 
 const DAY = 24 * 60 * 60 * 1000;
-/** Same as renewWindow in src/main.ts: from then on, every run tries to renew. */
+/** Expiry warning only; renewal follows the CA window or certificate lifetime. */
 const RENEW_WINDOW = 7 * DAY;
 
 /** Colors of the theme, so they stay readable in the dark themes too */
