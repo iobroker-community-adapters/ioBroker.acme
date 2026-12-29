@@ -150,3 +150,28 @@ describe('standalone listener lifecycle', () => {
         await require('node:assert/strict').rejects(startup, /shut down/);
     });
 });
+
+describe('delayed port release', () => {
+    it('retries binding when the previous listener takes a moment to stop', async () => {
+        const old = require('node:http').createServer();
+        await new Promise(resolve => old.listen(0, '127.0.0.1', resolve));
+        const port = old.address().port;
+        const server = createHttp01Server({
+            log: quietLog,
+            address: '127.0.0.1',
+            port,
+            beforeListen: async () => {
+                setTimeout(() => old.close(), 100);
+            },
+        });
+        try {
+            const shim = createChallengeShim(server);
+            await shim.challengeCreateFn(authz, challenge, KEY_AUTH);
+            const response = await fetch(`http://127.0.0.1:${port}/.well-known/acme-challenge/${challenge.token}`);
+            expect(await response.text()).to.equal(KEY_AUTH);
+        } finally {
+            old.close();
+            server.shutdown();
+        }
+    });
+});

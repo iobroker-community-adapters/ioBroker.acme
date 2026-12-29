@@ -125,7 +125,10 @@ class AcmeAdapter extends utils.Adapter {
      * Is called when adapter shuts down - callback has to be called under any circumstances!
      */
     private onUnload(callback: () => void): void {
-        this.closeChallenges().finally(callback);
+        this.closeChallenges().then(callback, err => {
+            this.log.error(`HTTP-01 cleanup failed: ${AcmeAdapter.getErrorMessage(err)}`);
+            callback();
+        });
     }
 
     private async closeChallenges(): Promise<void> {

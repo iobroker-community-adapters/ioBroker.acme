@@ -2,6 +2,8 @@
 // Based on https://www.npmjs.com/package/acme-http-01-standalone
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.create = create;
+const node_events_1 = require("node:events");
+const promises_1 = require("node:timers/promises");
 const node_http_1 = require("node:http");
 /**
  * Encapsulates the HTTP-01 ACME challenge server.
@@ -11,7 +13,7 @@ class Http01ChallengeServer {
     config;
     memdb = {};
     server = null;
-    closed = false;
+    shutdownController = new AbortController();
     constructor(config) {
         this.config = config;
     }
@@ -20,9 +22,6 @@ class Http01ChallengeServer {
     }
     createServer() {
         this.server = (0, node_http_1.createServer)();
-        this.server.on('error', (err) => {
-            this.config.log.error(`Challenge server error: ${err.message}`);
-        });
         this.server.on('request', (req, res) => {
             let response = '';
             this.config.log.debug(`challengeServer request: ${req.url}`);
@@ -50,37 +49,37 @@ class Http01ChallengeServer {
         });
     }
     async init() {
+        const { signal } = this.shutdownController;
         try {
             await this.config.beforeListen?.();
-            if (this.closed) {
+            if (signal.aborted) {
                 throw new Error('HTTP-01 server shut down during startup');
             }
-            return await this.listen();
+            this.createServer();
+            const server = this.server;
+            // Disabling an instance returns before its process closes the socket.
+            for (let attempt = 0;; attempt++) {
+                try {
+                    server.listen(this.config.port, this.config.address);
+                    await (0, node_events_1.once)(server, 'listening', { signal });
+                    break;
+                }
+                catch (err) {
+                    if (err.code !== 'EADDRINUSE' || !this.config.beforeListen || attempt >= 20) {
+                        throw err;
+                    }
+                    await (0, promises_1.setTimeout)(250, undefined, { signal });
+                }
+            }
+            server.on('error', err => this.config.log.error(`Challenge server error: ${err.message}`));
+            this.config.log.info(`challengeServer listening on ${this.config.address} port ${this.config.port}`);
+            return null;
         }
         catch (err) {
             this.shutdown();
             await this.config.onStartError?.();
             throw err;
         }
-    }
-    listen() {
-        return new Promise((resolve, reject) => {
-            if (this.server) {
-                this.config.log.warn('Server already running!');
-                resolve(null);
-            }
-            else {
-                this.createServer();
-                this.server.listen(this.config.port, this.config.address, () => {
-                    this.config.log.info(`challengeServer listening on ${this.config.address} port ${this.config.port}`);
-                    resolve(null);
-                });
-                this.server.on('error', (err) => {
-                    this.config.log.error(`Challenge server failed to start: ${err.message}`);
-                    reject(err);
-                });
-            }
-        });
     }
     set(data) {
         this.config.log.debug(`set: ${JSON.stringify(data)}`);
@@ -105,7 +104,7 @@ class Http01ChallengeServer {
         return Promise.resolve(null);
     }
     shutdown() {
-        this.closed = true;
+        this.shutdownController.abort();
         if (this.server) {
             this.config.log.info('Shutting down challengeServer');
             this.server.close();
