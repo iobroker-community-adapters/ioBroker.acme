@@ -1,5 +1,5 @@
 /**
- * What we persist between runs.
+ * In-memory account. Only the encrypted key is persisted.
  *
  * `key` is the account private key in PEM. ACME.js stored a JWK plus its own
  * account object; that format cannot be handed to acme-client, so a saved
@@ -19,15 +19,43 @@ export interface AcmeAccount {
  * A PEM key distinguishes a migrated account from the old JWK, even
  * when both objects still contain the legacy "full" property.
  */
-export function readAccount(native?: Record<string, unknown> | null): AcmeAccount | null {
-    if (typeof native?.key !== 'string' || !native.key) {
+export function readAccount(
+    native: Record<string, unknown> | null | undefined,
+    decrypt: (value: string) => string,
+): AcmeAccount | null {
+    if (!native) {
+        return null;
+    }
+    let key = native.key;
+    if (typeof native.keyEnc === 'string' && native.url && !key) {
+        try {
+            key = decrypt(native.keyEnc);
+            if (typeof key !== 'string' || !key.includes('PRIVATE KEY-----')) {
+                throw new Error();
+            }
+        } catch {
+            // Do not leak key data or overwrite an account if the host secret changed.
+            throw new Error('Cannot decrypt the saved ACME account key. Check your ioBroker system secret.');
+        }
+    }
+    if (typeof key !== 'string' || !key) {
         return null;
     }
     return {
-        key: native.key,
+        key,
         url: typeof native.url === 'string' ? native.url : null,
         email: typeof native.email === 'string' ? native.email : null,
     };
+}
+
+export function encryptedAccount(
+    account: AcmeAccount,
+    encrypt: (value: string) => string,
+): Omit<AcmeAccount, 'key'> & { keyEnc: string } {
+    if (!account.key || !account.url) {
+        throw new Error('Cannot save an incomplete ACME account');
+    }
+    return { keyEnc: encrypt(account.key), url: account.url, email: account.email };
 }
 
 /**

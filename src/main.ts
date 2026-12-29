@@ -25,7 +25,7 @@ import { create as createIonosChallenge } from './lib/dns-01-ionos';
 import { create as createHetznerChallenge } from './lib/dns-01-hetzner';
 import { create as createDynuChallenge } from './lib/dns-01-dynu';
 import { create as createHostingerChallenge } from './lib/dns-01-hostinger';
-import { accountMatchesDirectory, readAccount, type AcmeAccount } from './lib/acme-account';
+import { accountMatchesDirectory, encryptedAccount, readAccount, type AcmeAccount } from './lib/acme-account';
 import {
     collectionsToPurge,
     orderProblem,
@@ -538,7 +538,7 @@ class AcmeAdapter extends utils.Adapter {
 
         // Try and load a saved account
         const accountObject = await this.getObjectAsync(accountObjectId);
-        const saved = readAccount(accountObject?.native);
+        const saved = readAccount(accountObject?.native, value => this.decrypt(value));
         if (accountObject) {
             if (!saved) {
                 // Pre-migration account: ACME.js kept a JWK plus its own account
@@ -583,12 +583,21 @@ class AcmeAdapter extends utils.Adapter {
             });
         }
 
-        // extendObjectAsync merges native, so it leaves the old ACME.js "full"
-        // behind. Also clean up accounts already migrated by an earlier 5.x run.
-        if (accountObject?.type === 'meta' && 'full' in accountObject.native) {
-            await this.setObjectAsync(accountObjectId, { ...accountObject, native: this.account });
-        } else if (!savedKey) {
-            await this.extendObjectAsync(accountObjectId, { native: this.account });
+        // A merge would leave both the old "full" object and the plaintext
+        // key in the database. Replace only after a successful registration or load.
+        if (!savedKey || accountObject?.native.key || accountObject?.native.full !== undefined) {
+            const native = encryptedAccount(this.account, value => this.encrypt(value));
+            if (accountObject?.type === 'meta') {
+                await this.setObjectAsync(accountObjectId, { ...accountObject, native });
+            } else if (!accountObject) {
+                await this.setObjectAsync(accountObjectId, {
+                    type: 'meta',
+                    common: { name: 'account', type: 'meta.user' },
+                    native,
+                });
+            } else {
+                throw new Error('Unexpected ACME account object type');
+            }
         }
     }
 
