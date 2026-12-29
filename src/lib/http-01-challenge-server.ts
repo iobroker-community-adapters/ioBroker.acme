@@ -6,6 +6,8 @@ interface ChallengeServerConfig {
     log: ioBroker.Log;
     port: number;
     address: string;
+    beforeListen?: () => Promise<void>;
+    onStartError?: () => Promise<void>;
 }
 
 interface ChallengeData {
@@ -31,6 +33,7 @@ class Http01ChallengeServer implements ChallengeServer {
     private readonly config: ChallengeServerConfig;
     private readonly memdb: Record<string, { keyAuthorization: string }> = {};
     private server: Server | null = null;
+    private closed = false;
 
     constructor(config: ChallengeServerConfig) {
         this.config = config;
@@ -72,8 +75,21 @@ class Http01ChallengeServer implements ChallengeServer {
         });
     }
 
-    init(opts: Record<string, unknown>): Promise<null> {
-        this.config.log.debug(`init: ${JSON.stringify(opts)}`);
+    async init(): Promise<null> {
+        try {
+            await this.config.beforeListen?.();
+            if (this.closed) {
+                throw new Error('HTTP-01 server shut down during startup');
+            }
+            return await this.listen();
+        } catch (err) {
+            this.shutdown();
+            await this.config.onStartError?.();
+            throw err;
+        }
+    }
+
+    private listen(): Promise<null> {
         return new Promise((resolve, reject) => {
             if (this.server) {
                 this.config.log.warn('Server already running!');
@@ -120,9 +136,8 @@ class Http01ChallengeServer implements ChallengeServer {
     }
 
     shutdown(): void {
-        if (!this.server) {
-            this.config.log.warn('Shutdown called but nothing to do');
-        } else {
+        this.closed = true;
+        if (this.server) {
             this.config.log.info('Shutting down challengeServer');
             this.server.close();
             this.server = null;

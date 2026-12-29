@@ -11,6 +11,7 @@ class Http01ChallengeServer {
     config;
     memdb = {};
     server = null;
+    closed = false;
     constructor(config) {
         this.config = config;
     }
@@ -48,8 +49,21 @@ class Http01ChallengeServer {
             res.end(response);
         });
     }
-    init(opts) {
-        this.config.log.debug(`init: ${JSON.stringify(opts)}`);
+    async init() {
+        try {
+            await this.config.beforeListen?.();
+            if (this.closed) {
+                throw new Error('HTTP-01 server shut down during startup');
+            }
+            return await this.listen();
+        }
+        catch (err) {
+            this.shutdown();
+            await this.config.onStartError?.();
+            throw err;
+        }
+    }
+    listen() {
         return new Promise((resolve, reject) => {
             if (this.server) {
                 this.config.log.warn('Server already running!');
@@ -91,10 +105,8 @@ class Http01ChallengeServer {
         return Promise.resolve(null);
     }
     shutdown() {
-        if (!this.server) {
-            this.config.log.warn('Shutdown called but nothing to do');
-        }
-        else {
+        this.closed = true;
+        if (this.server) {
             this.config.log.info('Shutting down challengeServer');
             this.server.close();
             this.server = null;

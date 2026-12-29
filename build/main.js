@@ -73,17 +73,14 @@ class AcmeAdapter extends utils.Adapter {
     account;
     challenges;
     toShutdown;
-    donePortCheck;
     certManager;
     acme = null;
     /** Greenlock plugins wrapped for acme-client, keyed by challenge type. */
     shims = {};
-    stoppedAdapters;
-    /**
-     * Only true when http-01 tokens are delivered by our own listener, which is
-     * the one case in which whatever else holds that port has to give way.
-     */
-    http01NeedsPort = false;
+    stoppedAdapters = new Set();
+    portPreparation;
+    restoration;
+    closing = false;
     /** Kept apart from the challenge handler so the state is cleared either way. */
     http01Publisher = null;
     /** Why a configured challenge could not be set up, for the run report. */
@@ -109,7 +106,6 @@ class AcmeAdapter extends utils.Adapter {
         };
         this.challenges = {};
         this.toShutdown = [];
-        this.donePortCheck = false;
         this.on('ready', this.onReady.bind(this));
         this.on('unload', this.onUnload.bind(this));
     }
@@ -117,18 +113,22 @@ class AcmeAdapter extends utils.Adapter {
      * Is called when adapter shuts down - callback has to be called under any circumstances!
      */
     onUnload(callback) {
-        try {
-            this.log.debug('Cleaning up resources...');
-            for (const challenge of this.toShutdown) {
+        this.closeChallenges().finally(callback);
+    }
+    async closeChallenges() {
+        this.closing = true;
+        for (const challenge of this.toShutdown.splice(0)) {
+            try {
                 challenge.shutdown();
             }
+            catch (err) {
+                this.log.error(`Failed to stop challenge server: ${AcmeAdapter.getErrorMessage(err)}`);
+            }
         }
-        catch {
-            // ignore
-        }
-        finally {
-            callback();
-        }
+        // Unload can interrupt a pending disable write. Restore only once the
+        // write has settled, even if a later adapter could not be stopped.
+        await this.portPreparation?.catch(() => undefined);
+        await this.restoreAdaptersOnSamePort();
     }
     /**
      * Is called when databases are connected and adapter received configuration.
@@ -213,9 +213,7 @@ class AcmeAdapter extends utils.Adapter {
             this.log.error(`Failed in existing collection check/purge: ${AcmeAdapter.getErrorMessage(err)}`);
         }
         this.log.debug('Shutdown...');
-        for (const challenge of this.toShutdown) {
-            challenge.shutdown();
-        }
+        await this.closeChallenges();
         try {
             // shutdown() is synchronous, but the state write is not, and we are
             // about to terminate - so wait for it here.
@@ -223,12 +221,6 @@ class AcmeAdapter extends utils.Adapter {
         }
         catch (err) {
             this.log.error(`Failed to withdraw published challenges: ${AcmeAdapter.getErrorMessage(err)}`);
-        }
-        try {
-            await this.restoreAdaptersOnSamePort();
-        }
-        catch (err) {
-            this.log.error(`Failed to restore adapters on same port: ${AcmeAdapter.getErrorMessage(err)}`);
         }
         await this.saveRunReport(report);
         this.terminate('Processing complete');
@@ -382,13 +374,14 @@ class AcmeAdapter extends utils.Adapter {
             await this.reportChallengePort();
         }
         const startOwnServer = () => {
-            this.http01NeedsPort = true;
             // Creating it does not make it listen - that happens on the first
-            // set() - so nothing is bound before we know a cert is due.
+            // HTTP-01 challenge - so nothing is bound before we know a cert is due.
             return (0, http_01_challenge_server_1.create)({
                 port: this.config.port,
                 address: this.config.bind,
                 log: this.log,
+                beforeListen: () => (this.portPreparation ??= this.stopAdaptersOnSamePort()),
+                onStartError: () => this.restoreAdaptersOnSamePort(),
             });
         };
         if (mode === 'standalone') {
@@ -564,10 +557,7 @@ class AcmeAdapter extends utils.Adapter {
         }
     }
     async stopAdaptersOnSamePort() {
-        // TODO: Maybe this should be in some sort of utility so other adapters can 'grab' a port in use?
-        // Stop conflicting adapters using our challenge server port only if we are going to need it and haven't already checked.
-        // With published challenges nobody has to give the port up, so http01NeedsPort stays false and this is skipped entirely.
-        if (this.http01NeedsPort && !this.donePortCheck) {
+        if (!this.closing) {
             // TODO: is there a better way than hardcoding this 'system.adapter.' part?
             const us = `system.adapter.${this.namespace}`;
             const host = this.host;
@@ -621,35 +611,42 @@ class AcmeAdapter extends utils.Adapter {
                 this.log.info(`Stopping adapter(s) on our host/bind/port ${host}/${bind}/${port}...`);
                 this.log.info('This outage is avoidable: on a web/admin version whose @iobroker/webserver serves published ' +
                     'ACME challenges, nothing has to be stopped.');
-                this.stoppedAdapters = adapters.map(adapter => adapter._id);
-                for (let i = 0; i < this.stoppedAdapters.length; i++) {
-                    const config = await this.getForeignObjectAsync(this.stoppedAdapters[i]);
-                    if (config) {
+                for (const adapter of adapters) {
+                    const config = await this.getForeignObjectAsync(adapter._id);
+                    if (this.closing) {
+                        break;
+                    }
+                    if (config?.common.enabled) {
                         this.log.info(`Stopping ${config._id}`);
                         config.common.enabled = false;
                         await this.setForeignObjectAsync(config._id, config);
+                        this.stoppedAdapters.add(config._id);
                     }
                 }
             }
-            this.donePortCheck = true;
         }
     }
     async restoreAdaptersOnSamePort() {
-        if (!this.stoppedAdapters) {
-            this.log.debug('No previously shutdown adapters to restart');
-        }
-        else {
-            this.log.info('Starting adapter(s) previously shutdown...');
-            for (let i = 0; i < this.stoppedAdapters.length; i++) {
-                const config = await this.getForeignObjectAsync(this.stoppedAdapters[i]);
-                if (config) {
-                    this.log.info(`Starting ${config._id}`);
+        this.restoration ??= this.restoreStoppedAdapters().finally(() => {
+            this.restoration = undefined;
+        });
+        await this.restoration;
+    }
+    async restoreStoppedAdapters() {
+        for (const id of this.stoppedAdapters) {
+            try {
+                const config = await this.getForeignObjectAsync(id);
+                if (config && !config.common.enabled) {
+                    this.log.info(`Starting ${id}`);
                     config.common.enabled = true;
-                    await this.setForeignObjectAsync(config._id, config);
+                    await this.setForeignObjectAsync(id, config);
                 }
+                this.stoppedAdapters.delete(id);
             }
-            this.stoppedAdapters = null;
-            this.donePortCheck = false;
+            catch (err) {
+                // Leave this ID for the unload retry, but restore the others.
+                this.log.error(`Failed to restore ${id}: ${AcmeAdapter.getErrorMessage(err)}`);
+            }
         }
     }
     /**
@@ -747,8 +744,6 @@ class AcmeAdapter extends utils.Adapter {
                 this.log.error(`Collection ${collection.id}: ${problem}`);
                 return { result: 'failed', error: problem };
             }
-            // stopAdaptersOnSamePort can be called many times as has its own checks to prevent unnecessary action.
-            await this.stopAdaptersOnSamePort();
             if (!this.acme) {
                 this.log.error('ACME client not initialized');
                 return { result: 'failed', error: 'ACME client not initialized' };
