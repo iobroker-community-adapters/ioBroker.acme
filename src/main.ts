@@ -854,14 +854,16 @@ class AcmeAdapter extends utils.Adapter {
             }
         }
 
+        if (create && this.acmeDns) {
+            await this.acmeDns.prepare(collection.id, domains);
+        }
+
         if (create) {
             const problem = orderProblem(domains, Object.keys(this.challenges));
             if (problem) {
                 this.log.error(`Collection ${collection.id}: ${problem}`);
                 return { result: 'failed', error: problem };
             }
-
-            await this.acmeDns?.prepare(collection.id, domains);
 
             // stopAdaptersOnSamePort can be called many times as has its own checks to prevent unnecessary action.
             await this.stopAdaptersOnSamePort();
