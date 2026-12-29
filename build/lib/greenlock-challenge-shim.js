@@ -130,8 +130,8 @@ function createChallengeShim(plugin, options = {}) {
     // back to remove(). Plugins mutate it -- cloudflare sets challenge.removed
     // -- and rely on seeing their own object again.
     const pending = new Map();
-    let zonesPromise = null;
-    let zonesError = null;
+    const zonesByHost = new Map();
+    const zoneErrors = new WeakMap();
     let initPromise = null;
     const keyOf = (authz, challenge) => `${authz.identifier.value}|${challenge.token}`;
     function ensureInit() {
@@ -144,17 +144,29 @@ function createChallengeShim(plugin, options = {}) {
         }
         return initPromise;
     }
-    function ensureZones(dnsHosts) {
-        if (!zonesPromise) {
-            zonesPromise = Promise.resolve(plugin.zones ? plugin.zones({ dnsHosts }) : []).catch((err) => {
-                zonesError = err;
-                // Not every plugin implements zones(); those resolve the
-                // zone internally from dnsHost instead.
-                log(`zones() unavailable (${err.message}) - continuing without zone resolution`);
-                return [];
-            });
+    // Some plugins enumerate the whole account, others only resolve the host
+    // requested. Never reuse the first host’s result for an unrelated name.
+    async function ensureZones(host, ch) {
+        const key = host.toLowerCase().replace(/\.$/, '');
+        let lookup = zonesByHost.get(key);
+        if (!lookup) {
+            lookup = Promise.resolve().then(() => plugin.zones?.({ dnsHosts: [host] }) ?? []);
+            zonesByHost.set(key, lookup);
         }
-        return zonesPromise;
+        try {
+            return await lookup;
+        }
+        catch (err) {
+            if (zonesByHost.get(key) === lookup) {
+                zonesByHost.delete(key);
+            }
+            // set() can still resolve the zone itself. Keep errors attached
+            // to this challenge so concurrent lookups cannot mask one another.
+            const error = err instanceof Error ? err : new Error(String(err));
+            zoneErrors.set(ch, error);
+            log(`zones() unavailable for ${host} (${error.message}) - continuing without zone resolution`);
+            return [];
+        }
     }
     /**
      * With an alias the CA only finds the record if the validated domain has a
@@ -219,7 +231,7 @@ function createChallengeShim(plugin, options = {}) {
         // Greenlock calls dnsAuthorization.
         ch.dnsAuthorization = keyAuthorization;
         ch.keyAuthorizationDigest = keyAuthorization;
-        const dnsZone = pluckZone(await ensureZones([dnsHost]), dnsHost);
+        const dnsZone = pluckZone(await ensureZones(dnsHost, ch), dnsHost);
         if (dnsZone) {
             ch.dnsZone = dnsZone;
             ch.dnsPrefix = dnsHost.replace(zoneRegExp(dnsZone), '').replace(/\.$/, '');
@@ -253,6 +265,7 @@ function createChallengeShim(plugin, options = {}) {
                 // missing value -- cloudflare 2 with "Cannot read properties of
                 // undefined" -- which hides why the lookup failed, e.g. a
                 // rejected token. Name that reason first.
+                const zonesError = zoneErrors.get(ch);
                 if (zonesError && !ch.dnsZone) {
                     throw new Error(`Zone lookup failed: ${zonesError.message} (${err.message})`);
                 }
