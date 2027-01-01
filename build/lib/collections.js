@@ -17,12 +17,21 @@ exports.RUN_REPORT_STATE = 'info.lastRun';
  *
  * @param domains all domains of the collection
  * @param challengeTypes challenge types that are ready to use, e.g. `['http-01']`
+ * @param duckDns DuckDNS settings, only when this provider is active
+ * @param duckDns.alias configured alias domain, if any
  * @returns the reason, or null if nothing speaks against the order
  */
-function orderProblem(domains, challengeTypes) {
+function orderProblem(domains, challengeTypes, duckDns) {
     const wildcards = domains.filter(domain => domain.startsWith('*.'));
     if (wildcards.length && !challengeTypes.includes('dns-01')) {
         return `Wildcard domains can only be validated with a DNS-01 challenge, which is not set up: ${wildcards.join(', ')}`;
+    }
+    if (duckDns) {
+        const names = new Set(domains.map(domain => domain.toLowerCase().replace(/\.$/, '')));
+        const targets = new Set(Array.from(names, name => duckDns.alias || name.replace(/^\*\./, '')));
+        if (targets.size < names.size) {
+            return 'DuckDNS can hold only one TXT value per domain. Split the collection or use a provider supporting multiple TXT values.';
+        }
     }
     return null;
 }

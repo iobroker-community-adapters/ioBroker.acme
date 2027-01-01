@@ -130,7 +130,7 @@ If the DNS provider of your domain is not supported, the challenge can be answer
 
 The adapter then creates all DNS-01 records below the alias domain, for all collections of the instance. If the CNAME is missing or points to another name, a warning is logged.
 
-DuckDNS stores only one TXT value per domain. An alias at DuckDNS is therefore only suitable for collections with a single domain and not for a domain together with its wildcard.
+DuckDNS stores only one TXT value per domain. An alias at DuckDNS is therefore only suitable for collections with a single domain and not for a domain together with its wildcard. The adapter rejects multi-domain orders using a DuckDNS alias before contacting the CA for the order.
 
 #### References
 
@@ -147,6 +147,7 @@ See [AMCS.js](https://www.npmjs.com/package/acme) for more details.
 - (copilot) Adapter requires node.js >= 22.22.2 now
 - (copilot) Adapter requires js-controller >= 7.2.5 now
 - (copilot) Adapter requires admin >= 8.3.5 now
+- (@lubepi) Prevent concurrent DNS-01 updates from overwriting each other and check the single-value limit of DuckDNS aliases
 
 ### 5.3.1 (2026-12-24)
 - (@GermanBluefox) Fixed: after switching between staging and production no certificate could be ordered, because the account of the other server was still used; a new account is now registered automatically (#438)

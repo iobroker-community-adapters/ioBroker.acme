@@ -742,7 +742,10 @@ class AcmeAdapter extends utils.Adapter {
             }
         }
         if (create) {
-            const problem = (0, collections_1.orderProblem)(domains, Object.keys(this.challenges));
+            const duckDns = this.challenges['dns-01'] && this.config.dns01Module === 'acme-dns-01-duckdns'
+                ? { alias: (0, greenlock_challenge_shim_1.normalizeDnsAlias)(this.config.dns01Alias) }
+                : undefined;
+            const problem = (0, collections_1.orderProblem)(domains, Object.keys(this.challenges), duckDns);
             if (problem) {
                 this.log.error(`Collection ${collection.id}: ${problem}`);
                 return { result: 'failed', error: problem };
