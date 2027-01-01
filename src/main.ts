@@ -775,7 +775,8 @@ class AcmeAdapter extends utils.Adapter {
             this.log.info(`Collection ${collection.id} does not exist - will create`);
             create = true;
         } else {
-            this.log.debug(`Existing: ${collection.id}: ${JSON.stringify(existingCollection)}`);
+            // Never serialize the stored collection: it contains the private key.
+            this.log.debug(`Found certificate collection ${collection.id}`);
 
             try {
                 // Decode certificate to check not due for renewal and parts match what is configured.
@@ -900,7 +901,7 @@ class AcmeAdapter extends utils.Adapter {
                 return { result: 'failed', error: 'The certificate returned by the CA looks invalid' };
             }
 
-            this.log.debug(`${collection.id} is ${JSON.stringify(collectionToSet)}`);
+            this.log.debug(`Saving ${collection.id} with ${chainParts.length} certificate(s)`);
             // Save it
             await this.certManager?.setCollection(collection.id, collectionToSet);
             this.log.info(`Collection ${collection.id} order success`);
