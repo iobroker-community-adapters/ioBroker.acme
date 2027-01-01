@@ -512,9 +512,9 @@ class AcmeAdapter extends utils.Adapter {
         }
         // Try and load a saved account
         const accountObject = await this.getObjectAsync(accountObjectId);
-        const saved = accountObject?.native;
-        if (saved) {
-            if (saved.full !== undefined || typeof saved.key !== 'string') {
+        const saved = (0, acme_account_1.readAccount)(accountObject?.native, value => this.decrypt(value));
+        if (accountObject) {
+            if (!saved) {
                 // Pre-migration account: ACME.js kept a JWK plus its own account
                 // object, neither of which acme-client can use. Registering a
                 // fresh account is cheap and happens once per installation.
@@ -528,15 +528,12 @@ class AcmeAdapter extends utils.Adapter {
                 this.log.info(`Saved ACME account was not registered at ${new URL(directoryUrl).host} - registering a new one.`);
             }
             else {
-                this.account = {
-                    url: saved.url ?? null,
-                    key: saved.key,
-                    email: saved.email ?? null,
-                };
+                this.account = saved;
                 this.log.debug(`Loaded existing ACME account: ${this.account.url}`);
             }
         }
-        if (!this.account.key) {
+        const savedKey = this.account.key;
+        if (!savedKey) {
             this.log.info('Registering new ACME account...');
             const accountKey = await acme.crypto.createPrivateKey();
             this.account.key = accountKey.toString();
@@ -551,16 +548,31 @@ class AcmeAdapter extends utils.Adapter {
             });
             this.account.url = this.acme.getAccountUrl();
             this.log.debug(`Created account: ${this.account.url}`);
-            await this.extendObjectAsync(accountObjectId, {
-                native: this.account,
-            });
         }
         else {
             this.acme = new acme.Client({
                 directoryUrl,
-                accountKey: this.account.key,
+                accountKey: savedKey,
                 accountUrl: this.account.url ?? undefined,
             });
+        }
+        // A merge would leave both the old "full" object and the plaintext
+        // key in the database. Replace only after a successful registration or load.
+        if (!savedKey || accountObject?.native.key || accountObject?.native.full !== undefined) {
+            const native = (0, acme_account_1.encryptedAccount)(this.account, value => this.encrypt(value));
+            if (accountObject?.type === 'meta') {
+                await this.setObjectAsync(accountObjectId, { ...accountObject, native });
+            }
+            else if (!accountObject) {
+                await this.setObjectAsync(accountObjectId, {
+                    type: 'meta',
+                    common: { name: 'account', type: 'meta.user' },
+                    native,
+                });
+            }
+            else {
+                throw new Error('Unexpected ACME account object type');
+            }
         }
     }
     async stopAdaptersOnSamePort() {
