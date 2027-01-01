@@ -173,6 +173,8 @@
     "dns01Active": false,
     "dns01Module": "",
     "dns01Alias": "",
+    "acmeDnsBaseUrl": "",
+    "acmeDnsCredentials": "",
     "dns01OapiUser": "",
     "dns01OapiKey": "",
     "dns01OclientIp": "",
@@ -198,14 +200,16 @@
     "dns01OapiPassword",
     "dns01Okey",
     "dns01Osecret",
-    "dns01Otoken"
+    "dns01Otoken",
+    "acmeDnsCredentials"
   ],
   "protectedNative": [
     "dns01OapiKey",
     "dns01OapiPassword",
     "dns01Okey",
     "dns01Osecret",
-    "dns01Otoken"
+    "dns01Otoken",
+    "acmeDnsCredentials"
   ],
   "objects": [],
   "instanceObjects": [

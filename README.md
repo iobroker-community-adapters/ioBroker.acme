@@ -120,6 +120,23 @@ Various DNS-01 challenge plugins are implemented for popular domain hosting plat
 
 For Hostinger, create an API token in hPanel under API and enter it in the DNS-01 token field.
 
+##### acme-dns
+
+[acme-dns](https://github.com/joohoi/acme-dns) lets you delegate just the challenge record without giving the adapter access to your entire DNS zone. Choose a server you trust: it can authorize certificates for delegated names. Use HTTPS to protect credentials in transit.
+
+1. Select **acme-dns** as DNS-01 module. Leave the URL empty for `https://auth.acme-dns.io` or enter the API base URL of your own server. Leave credentials empty for automatic registration.
+2. Run the adapter. When a certificate is needed, the adapter registers a separate account for that collection. The first run reports the missing CNAME in the log and **Status** tab before placing an order. The registered target is also available in `acme.<instance>.acmeDns.<collectionId>`.
+3. Point `_acme-challenge.example.org` to the **exact** returned `fulldomain`, e.g. `abc123.auth.example.net`. Do not prepend another `_acme-challenge.` or use the generic alias field. A wildcard shares the CNAME of its base name. For a second distinct host, add a CNAME pointing to the same target.
+4. Once the CNAME resolves, run the adapter again. acme-dns rotates two TXT values; use at most two names per collection, e.g. `example.org` and `*.example.org`.
+
+For manual setup paste a JSON object keyed by collection ID into **acme-dns credentials by collection ID (JSON)**. Each value is the server's `/register` response, optionally with its own API base URL:
+
+```json
+{"web":{"baseUrl":"https://auth.example.net","username":"user","password":"secret","subdomain":"abc123","fulldomain":"abc123.auth.example.net"}}
+```
+
+Manual entries take precedence. Other collections reuse their automatically registered accounts or register on first use. Automatic credentials are encrypted in the target object's native data and retained across renewals. Keep the collection ID stable and include these objects in backups. Changing the server does not forward existing automatic credentials to it; provide new credentials and update the CNAME.
+
 ##### DNS alias
 
 If the DNS provider of your domain is not supported, the challenge can be answered by another domain that is hosted at a supported provider, e.g. deSEC or DuckDNS:
@@ -149,6 +166,8 @@ See [AMCS.js](https://www.npmjs.com/package/acme) for more details.
 - (copilot) Adapter requires js-controller >= 7.2.5 now
 - (copilot) Adapter requires admin >= 8.3.5 now
 - (@lubepi) Prevent concurrent DNS-01 updates from overwriting each other and check the single-value limit of DuckDNS aliases
+
+- (@lubepi) Added acme-dns with automatic registration or manual credentials per collection
 
 ### 5.3.1 (2026-12-24)
 - (@GermanBluefox) Fixed: after switching between staging and production no certificate could be ordered, because the account of the other server was still used; a new account is now registered automatically (#438)

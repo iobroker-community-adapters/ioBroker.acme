@@ -26,6 +26,7 @@ export interface AcmeAdapterConfig {
     bind: string;
     dns01Active: boolean;
     dns01Module:
+        | 'acme-dns-01-acmedns'
         | 'acme-dns-01-cloudflare'
         | 'acme-dns-01-digitalocean'
         | 'acme-dns-01-dnsimple'
@@ -46,6 +47,8 @@ export interface AcmeAdapterConfig {
         | 'acme-dns-01-powerdns';
     /** Domain that receives the dns-01 records; the validated domains point to it with a CNAME */
     dns01Alias: string;
+    acmeDnsBaseUrl: string;
+    acmeDnsCredentials: string;
     dns01ObaseUrl: string;
     dns01OapiUser: string;
     dns01OapiKey: string;

@@ -141,6 +141,10 @@
                     "noTranslation": true,
                     "options": [
                         {
+                            "label": "acme-dns",
+                            "value": "acme-dns-01-acmedns"
+                        },
+                        {
                             "label": "CloudFlare",
                             "value": "acme-dns-01-cloudflare"
                         },
@@ -245,7 +249,31 @@
                     "md": 6,
                     "lg": 4,
                     "xl": 4,
-                    "hidden": "!data.dns01Active"
+                    "hidden": "!data.dns01Active || data.dns01Module == 'acme-dns-01-acmedns'"
+                },
+                "acmeDnsBaseUrl": {
+                    "newLine": true,
+                    "type": "text",
+                    "label": "acme-dns server URL",
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 8,
+                    "lg": 6,
+                    "xl": 6,
+                    "hidden": "!data.dns01Active || data.dns01Module != 'acme-dns-01-acmedns'",
+                    "placeholder": "https://auth.acme-dns.io"
+                },
+                "acmeDnsCredentials": {
+                    "newLine": true,
+                    "type": "password",
+                    "label": "acme-dns credentials by collection ID (JSON)",
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 8,
+                    "lg": 6,
+                    "xl": 6,
+                    "hidden": "!data.dns01Active || data.dns01Module != 'acme-dns-01-acmedns'",
+                    "help": "Leave credentials empty for automatic registration. Set the CNAME shown in the Status tab, then run again."
                 },
                 "dns01ObaseUrl": {
                     "newLine": true,

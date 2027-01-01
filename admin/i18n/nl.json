@@ -1,4 +1,7 @@
 {
+    "acme-dns server URL": "URL van de acme-dns-server",
+    "acme-dns credentials by collection ID (JSON)": "acme-dns-inloggegevens per collectie-ID (JSON)",
+    "Leave credentials empty for automatic registration. Set the CNAME shown in the Status tab, then run again.": "Laat de inloggegevens leeg voor automatische registratie. Stel de CNAME uit het tabblad Status in en start de adapter opnieuw.",
     "A collection contains a wildcard domain (*.example.com). Wildcard domains can only be validated with a DNS-01 challenge. Please activate DNS-01 challenges.": "Een collectie bevat een wildcarddomein (*.example.com). Wildcarddomeinen kunnen alleen met een DNS-01-challenge worden gevalideerd. Activeer DNS-01-challenges.",
     "Activate DNS-01 challenge verification.": "Activeer DNS-01 uitdagingsverificatie.",
     "Activate HTTP-01 challenge verification.": "Activeer HTTP-01 challenge-verificatie.",
