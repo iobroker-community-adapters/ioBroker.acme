@@ -48,6 +48,7 @@ const x509_js_1 = __importDefault(require("x509.js"));
 const package_json_1 = __importDefault(require("../package.json"));
 const http_01_challenge_server_1 = require("./lib/http-01-challenge-server");
 const http_01_challenge_publisher_1 = require("./lib/http-01-challenge-publisher");
+const dns_propagation_1 = require("./lib/dns-propagation");
 const greenlock_challenge_shim_1 = require("./lib/greenlock-challenge-shim");
 const dns_01_ionos_1 = require("./lib/dns-01-ionos");
 const dns_01_hetzner_1 = require("./lib/dns-01-hetzner");
@@ -504,6 +505,13 @@ class AcmeAdapter extends utils.Adapter {
                 warn: message => this.log.warn(`${type}: ${message}`),
                 delay: ms => this.delay(ms),
                 dnsAlias,
+                // Namecheap exposes a user-configured wait. Leave that setting intact.
+                verifyDns: type === 'dns-01' && this.config.dns01Module !== 'acme-dns-01-namecheap'
+                    ? (source, target, value) => (0, dns_propagation_1.waitForDns)(source, target, value, {
+                        delay: ms => this.delay(ms),
+                        log: message => this.log.debug(`dns-01: ${message}`),
+                    })
+                    : undefined,
             });
         }
         // Try and load a saved account
@@ -773,12 +781,12 @@ class AcmeAdapter extends utils.Adapter {
                 altNames: domains.slice(1),
             });
             const serverPem = serverKeyBuf.toString();
-            // If any plugin verifies propagation itself, skip acme-client's own
+            // If a shim verifies propagation itself, skip acme-client's own
             // pre-flight DNS check: it uses the system resolver and can trip
             // over negative caching.
             const skipChallengeVerification = Object.values(this.shims).some(shim => shim.skipChallengeTest);
             if (skipChallengeVerification) {
-                this.log.debug('skipChallengeVerification=true (plugin verifies propagation internally)');
+                this.log.debug('skipChallengeVerification=true (shim verifies propagation internally)');
             }
             let certPem;
             try {
@@ -790,12 +798,16 @@ class AcmeAdapter extends utils.Adapter {
                     // Prefer dns-01 when configured: it is the only one that can
                     // validate wildcards, and needs no inbound port.
                     challengePriority: Object.keys(this.shims).sort(),
-                    challengeCreateFn: (authz, challenge, keyAuthorization) => {
+                    challengeCreateFn: async (authz, challenge, keyAuthorization) => {
                         const shim = this.shims[challenge.type];
                         if (!shim) {
                             return Promise.reject(new Error(`No handler for ${challenge.type} challenge`));
                         }
-                        return shim.challengeCreateFn(authz, challenge, keyAuthorization);
+                        await shim.challengeCreateFn(authz, challenge, keyAuthorization);
+                        // auto() only has a global switch. Still verify HTTP-01 in mixed orders.
+                        if (skipChallengeVerification && !shim.skipChallengeTest) {
+                            await this.acme.verifyChallenge(authz, challenge);
+                        }
                     },
                     challengeRemoveFn: (authz, challenge, keyAuthorization) => {
                         const shim = this.shims[challenge.type];

@@ -188,6 +188,7 @@ export interface ChallengeShim {
  * @param options.warn sink for problems the user has to fix
  * @param options.delay waits the given time in ms; the adapter passes its own, which ends on unload
  * @param options.dnsAlias domain that receives the dns-01 records instead of the validated one, see normalizeDnsAlias()
+ * @param options.verifyDns active DNS verification in place of a fixed delay
  * @param options.resolveCname CNAME lookup, overridable for testing
  */
 export function createChallengeShim(
@@ -199,12 +200,14 @@ export function createChallengeShim(
         warn?: (message: string) => void;
         delay?: (ms: number) => Promise<unknown>;
         dnsAlias?: string;
+        verifyDns?: (source: string, target: string, value: string) => Promise<void>;
         resolveCname?: (host: string) => Promise<string[]>;
     } = {},
 ): ChallengeShim {
     const log = options.log || ((): void => {});
     const warn = options.warn || log;
     const delay = options.delay || defaultDelay;
+    const verifyDns = plugin.skipChallengeTest ? undefined : options.verifyDns;
     const lookupCname = options.resolveCname || resolveCname;
     // acme-client offers nowhere to keep state between create and remove, so we
     // hold on to the exact object handed to set() and give that same object
@@ -369,14 +372,14 @@ export function createChallengeShim(
         },
 
         get skipChallengeTest(): boolean {
-            return !!plugin.skipChallengeTest;
+            return !!plugin.skipChallengeTest || !!verifyDns;
         },
 
         async challengeCreateFn(authz: Authorization, challenge: Challenge, keyAuthorization: string): Promise<void> {
             await ensureInit();
             const ch = await buildChallenge(authz, challenge, keyAuthorization);
             pending.set(keyOf(authz, challenge), ch);
-            if (options.dnsAlias && ch.dnsHost) {
+            if (!verifyDns && options.dnsAlias && ch.dnsHost) {
                 await checkAlias(`${DNS_PREFIX}.${authz.identifier.value}`, ch.dnsHost);
             }
             log(`${challenge.type}: set ${ch.dnsHost || ch.altname}${ch.dnsZone ? ` (zone ${ch.dnsZone})` : ''}`);
@@ -392,6 +395,11 @@ export function createChallengeShim(
                     throw new Error(`Zone lookup failed: ${zonesError.message} (${err.message})`);
                 }
                 throw err;
+            }
+
+            if (ch.dnsHost && verifyDns) {
+                await verifyDns(`${DNS_PREFIX}.${authz.identifier.value}`, ch.dnsHost, keyAuthorization);
+                return;
             }
 
             // acme-client verifies the challenge immediately after this callback
