@@ -48,7 +48,9 @@ describe('http-01 challenge server through the shim', () => {
 
     it('serves the raw key authorization, not the dns-01 digest', async () => {
         await shim.challengeCreateFn(authz, challenge, KEY_AUTH);
-        const body = await (await fetch(`http://127.0.0.1:${PORT}/.well-known/acme-challenge/${challenge.token}`)).text();
+        const body = await (
+            await fetch(`http://127.0.0.1:${PORT}/.well-known/acme-challenge/${challenge.token}`)
+        ).text();
         // dns-01 hashes this; http-01 must not.
         expect(body).to.contain('.');
         expect(body).to.equal(KEY_AUTH);
@@ -87,5 +89,89 @@ describe('http-01 challenge server through the shim', () => {
     it('reports no propagation delay, so acme-client validates immediately', () => {
         expect(shim.propagationDelay).to.equal(0);
         expect(shim.skipChallengeTest).to.equal(false);
+    });
+});
+
+describe('standalone listener lifecycle', () => {
+    it('does not prepare a port until HTTP-01 is selected and shares startup across challenges', async () => {
+        let stops = 0;
+        const server = createHttp01Server({
+            log: quietLog,
+            address: '127.0.0.1',
+            port: PORT,
+            beforeListen: async () => {
+                stops++;
+            },
+        });
+        const shim = createChallengeShim(server);
+        try {
+            expect(stops).to.equal(0);
+            await Promise.all(
+                ['one', 'two'].map(token => shim.challengeCreateFn(authz, { ...challenge, token }, KEY_AUTH)),
+            );
+            expect(stops).to.equal(1);
+            const response = await fetch(`http://127.0.0.1:${PORT}/.well-known/acme-challenge/two`);
+            expect(await response.text()).to.equal(KEY_AUTH);
+        } finally {
+            server.shutdown();
+        }
+    });
+
+    it('rolls back a partial stop on failure', async () => {
+        const events = [];
+        const server = createHttp01Server({
+            log: quietLog,
+            address: '127.0.0.1',
+            port: PORT,
+            beforeListen: async () => {
+                events.push('stop');
+                throw new Error('stop failed');
+            },
+            onStartError: async () => events.push('restore'),
+        });
+        await require('node:assert/strict').rejects(server.init(), /stop failed/);
+        expect(events).to.deep.equal(['stop', 'restore']);
+    });
+
+    it('never opens the listener after an unload during port preparation', async () => {
+        let resume;
+        const server = createHttp01Server({
+            log: quietLog,
+            address: '127.0.0.1',
+            port: PORT,
+            beforeListen: () =>
+                new Promise(resolve => {
+                    resume = resolve;
+                }),
+        });
+        const startup = server.init();
+        server.shutdown();
+        resume();
+        await require('node:assert/strict').rejects(startup, /shut down/);
+    });
+});
+
+describe('delayed port release', () => {
+    it('retries binding when the previous listener takes a moment to stop', async () => {
+        const old = require('node:http').createServer();
+        await new Promise(resolve => old.listen(0, '127.0.0.1', resolve));
+        const port = old.address().port;
+        const server = createHttp01Server({
+            log: quietLog,
+            address: '127.0.0.1',
+            port,
+            beforeListen: async () => {
+                setTimeout(() => old.close(), 100);
+            },
+        });
+        try {
+            const shim = createChallengeShim(server);
+            await shim.challengeCreateFn(authz, challenge, KEY_AUTH);
+            const response = await fetch(`http://127.0.0.1:${port}/.well-known/acme-challenge/${challenge.token}`);
+            expect(await response.text()).to.equal(KEY_AUTH);
+        } finally {
+            old.close();
+            server.shutdown();
+        }
     });
 });

@@ -1,11 +1,15 @@
 // Based on https://www.npmjs.com/package/acme-http-01-standalone
 
+import { once } from 'node:events';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { createServer, type Server, type IncomingMessage, type ServerResponse } from 'node:http';
 
 interface ChallengeServerConfig {
     log: ioBroker.Log;
     port: number;
     address: string;
+    beforeListen?: () => Promise<void>;
+    onStartError?: () => Promise<void>;
 }
 
 interface ChallengeData {
@@ -31,6 +35,7 @@ class Http01ChallengeServer implements ChallengeServer {
     private readonly config: ChallengeServerConfig;
     private readonly memdb: Record<string, { keyAuthorization: string }> = {};
     private server: Server | null = null;
+    private readonly shutdownController = new AbortController();
 
     constructor(config: ChallengeServerConfig) {
         this.config = config;
@@ -42,10 +47,6 @@ class Http01ChallengeServer implements ChallengeServer {
 
     private createServer(): void {
         this.server = createServer();
-
-        this.server.on('error', (err: Error) => {
-            this.config.log.error(`Challenge server error: ${err.message}`);
-        });
 
         this.server.on('request', (req: IncomingMessage, res: ServerResponse) => {
             let response = '';
@@ -72,26 +73,36 @@ class Http01ChallengeServer implements ChallengeServer {
         });
     }
 
-    init(opts: Record<string, unknown>): Promise<null> {
-        this.config.log.debug(`init: ${JSON.stringify(opts)}`);
-        return new Promise((resolve, reject) => {
-            if (this.server) {
-                this.config.log.warn('Server already running!');
-                resolve(null);
-            } else {
-                this.createServer();
-                this.server!.listen(this.config.port, this.config.address, () => {
-                    this.config.log.info(
-                        `challengeServer listening on ${this.config.address} port ${this.config.port}`,
-                    );
-                    resolve(null);
-                });
-                this.server!.on('error', (err: Error) => {
-                    this.config.log.error(`Challenge server failed to start: ${err.message}`);
-                    reject(err);
-                });
+    async init(): Promise<null> {
+        const { signal } = this.shutdownController;
+        try {
+            await this.config.beforeListen?.();
+            if (signal.aborted) {
+                throw new Error('HTTP-01 server shut down during startup');
             }
-        });
+            this.createServer();
+            const server = this.server!;
+            // Disabling an instance returns before its process closes the socket.
+            for (let attempt = 0; ; attempt++) {
+                try {
+                    server.listen(this.config.port, this.config.address);
+                    await once(server, 'listening', { signal });
+                    break;
+                } catch (err) {
+                    if (err.code !== 'EADDRINUSE' || !this.config.beforeListen || attempt >= 20) {
+                        throw err;
+                    }
+                    await sleep(250, undefined, { signal });
+                }
+            }
+            server.on('error', err => this.config.log.error(`Challenge server error: ${err.message}`));
+            this.config.log.info(`challengeServer listening on ${this.config.address} port ${this.config.port}`);
+            return null;
+        } catch (err) {
+            this.shutdown();
+            await this.config.onStartError?.();
+            throw err;
+        }
     }
 
     set(data: ChallengeData): Promise<null> {
@@ -120,9 +131,8 @@ class Http01ChallengeServer implements ChallengeServer {
     }
 
     shutdown(): void {
-        if (!this.server) {
-            this.config.log.warn('Shutdown called but nothing to do');
-        } else {
+        this.shutdownController.abort();
+        if (this.server) {
             this.config.log.info('Shutting down challengeServer');
             this.server.close();
             this.server = null;

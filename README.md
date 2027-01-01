@@ -41,7 +41,7 @@ The CA fetches `http://<FQDN>/.well-known/acme-challenge/<token>` on port 80. Th
 **HTTP-01 challenge delivery** on the configuration page decides what:
 
 - **Automatic (recommended)** — the adapter publishes the challenge tokens in the state `acme.<instance>.info.httpChallenges`. `web` and `admin` serve them straight from there when they run a recent enough `@iobroker/webserver`, so nothing has to be stopped and no port has to be free. If the configured port does not answer with a published token, the adapter falls back to its own challenge server and to stopping adapters on that port, exactly as older versions did.
-- **Own challenge server, stop conflicting adapters** — always run an own server on the configured port, stopping any adapter on it for the duration of the order. This was the only behaviour up to version 5.0.0.
+- **Own challenge server, stop conflicting adapters** — start the listener and stop conflicting adapters only when the CA actually requires an HTTP-01 challenge. DNS-only orders and previously authorized names do not interrupt other services. This was the only behaviour up to version 5.0.0.
 - **Served by another adapter or reverse proxy** — publish the tokens and never touch the port. Use this when an nginx, Traefik or the `proxy` adapter forwards `/.well-known/acme-challenge/` to a webserver that reads the state.
 
 For an HTTP-01 challenge to be successful, whatever serves the challenge **must** be publicly reachable as port 80 of the FQDN given in a collection common/alt name from the open internet. Let's Encrypt follows redirects, so the request may end up on another port or on HTTPS — but it always starts at port 80.
@@ -71,7 +71,7 @@ Example scenarios:
 
     1. If the other service is `web` or `admin` on a version using `@iobroker/webserver` with ACME support, nothing needs to be done: it serves the published challenges itself and keeps running. Leave the delivery on **Automatic**.
 
-    2. If the other service is an IoB adapter following port configuration naming standards but cannot serve the challenges itself, ACME will stop it before attempting to order a certificate, use port 80 for its own HTTP-01 challenge server, and restart any stopped adapter when done.
+    2. If the other service is an IoB adapter following port configuration naming standards but cannot serve the challenges itself, ACME will stop it just before starting the HTTP-01 listener, use port 80 for its own HTTP-01 challenge server, and restart any stopped adapter when done.
 
         Obviously, this causes a short outage for the other adapter which may not be desirable.
 
