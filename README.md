@@ -17,7 +17,11 @@ This adapter generates certificates using ACME challenges.
 
 ## Usage
 
-The adapter starts periodically (default at midnight) and after configuration updates to generate any required certificates (new or soon to expire).
+The adapter starts periodically (every six hours for new instances) and after configuration updates to generate any required certificates (new or soon to expire).
+
+The adapter checks [ACME Renewal Information (ARI)](https://www.rfc-editor.org/rfc/rfc9773.html) after issuance and on scheduled runs when the CA's Retry-After interval has elapsed. The selected time within the CA window and the next check are stored in `info.lastRun.renewals` as Unix timestamps in milliseconds. If a target falls before the next scheduled run, the current run handles it. Existing instances keep their schedule; for timely ARI updates, use `0 */6 * * *` or a more frequent schedule.
+
+Without usable ARI, renewal starts with one third of the actual certificate lifetime remaining (half for certificates lasting less than ten days). The seven-day warning in the Status tab is an expiry warning, not the renewal threshold.
 
 Currently, orders are processed with the Let's Encrypt certificate authority and thus are free of charge.
 
@@ -27,6 +31,23 @@ These objects are referenced by their collection ID.
 Adapters which need certificates to secure their communications (e.g. [web adapter](https://www.npmjs.com/package/iobroker.web)) are able to load and utilise certificate collections.
 
 Storage and use are handled by an interface contained with the [core ioBroker controller](https://www.npmjs.com/package/iobroker.js-controller).
+
+### Monitoring and retries
+
+The following read-only states are available under `acme.<instance>.info` and under `info.collections.<id>`. The instance reports the first error and earliest deadlines across configured collections.
+
+| State | Meaning |
+| --- | --- |
+| `lastSuccess` | Last successful check or issuance (for the instance: all collections succeeded) |
+| `lastError` | Current error text, cleared on success |
+| `renewalFailed` | A check or order failed; use this for automation |
+| `daysUntilExpiry` | Full days remaining, negative after expiry, null without a certificate |
+| `nextRenewal` | Planned renewal time, not necessarily the actual start of the scheduled run |
+| `nextRetry` | Earliest time to retry a failed order |
+
+Times are Unix milliseconds, or zero when unknown or not scheduled. ioBroker receives a notification on the first failure for a collection and again if the certificate expires during the failure. A successful check resets the alert.
+
+Failed ACME orders are retried on the first scheduled run after 1, 2, 4, 8, 16 and then 24 hours. The delay survives restarts; it does not keep the adapter running. Changing the requested names or switching between staging and production resets it. For an immediate retry after fixing a problem, set `info.retryNow` to true and start the instance. Setup errors such as a missing CNAME before an order are rechecked every run.
 
 ### ACME Challenges
 
@@ -84,7 +105,7 @@ Example scenarios:
     5. Run ACME manually only when required port access is available. **Not recommended**, but should work:
 
         - Disable (stop) the ACME adapter after installation.
-        - Shortly before certificate order or renewal is required (renewal will occur up to 7 days before expiry) manually perform the following steps:
+        - Shortly before certificate order or renewal is required (see the renewal schedule above) manually perform the following steps:
             - Set up any firewall/port forwarding/other maintenance required to allow ACME to run on the configured port and for that port to be accessible from the public internet.
             - Start ACME manually from the IoB Admin Instances page.
             - Wait for ACME to complete any certificate orders.

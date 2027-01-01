@@ -77,6 +77,13 @@ tests.integration(path.join(__dirname, '..'), {
                     'Failed to initiate any challenges: neither http-01 nor dns-01 is enabled',
                 );
                 expect(report.collections).to.deep.equal({});
+                expect(report.health.overall.renewalFailed).to.equal(true);
+                expect(report.health.collections.configured.lastError).to.equal(report.error);
+                for (const prefix of ['acme.0.info', 'acme.0.info.collections.configured']) {
+                    expect((await harness.states.getState(`${prefix}.renewalFailed`)).val).to.equal(true);
+                    expect((await harness.states.getState(`${prefix}.daysUntilExpiry`)).val).to.be.below(0);
+                    expect((await harness.states.getState(`${prefix}.lastError`)).val).to.equal(report.error);
+                }
             });
         });
     },
